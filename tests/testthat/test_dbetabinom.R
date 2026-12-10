@@ -68,3 +68,27 @@ test_that("rbetabinom works", {
   expect_equal(dbbout, rbbout, tolerance = 0.01, ignore_attr = TRUE)
 }
 )
+
+test_that("rbetabinom respects mu at the rho boundaries", {
+  set.seed(1)
+  ## rho = 0 is the binomial
+  x <- rbetabinom(n = 10000, size = 100, mu = 0.05, rho = 0)
+  expect_equal(mean(x), 5, tolerance = 0.05)
+  expect_equal(stats::var(x), 100 * 0.05 * 0.95, tolerance = 0.1)
+
+  ## rho = 1 puts all mass on 0 and size, with Pr(size) = mu
+  x <- rbetabinom(n = 10000, size = 10, mu = 0.2, rho = 1)
+  expect_true(all(x %in% c(0, 10)))
+  expect_equal(mean(x == 10), 0.2, tolerance = 0.05)
+
+  ## mu = 0 or 1 is degenerate
+  expect_true(all(rbetabinom(n = 100, size = 10, mu = 0, rho = 0.1) == 0))
+  expect_true(all(rbetabinom(n = 100, size = 10, mu = 1, rho = 0.1) == 10))
+  expect_true(all(rbetabinom(n = 100, size = 0, mu = 0.3, rho = 0.1) == 0))
+})
+
+test_that("rbetabinom checks parameter ranges", {
+  expect_error(rbetabinom(n = 1, size = 10, mu = 1.5, rho = 0.1), "mu must be between")
+  expect_error(rbetabinom(n = 1, size = 10, mu = 0.5, rho = -0.1), "rho must be between")
+  expect_error(rbetabinom(n = 1, size = -1, mu = 0.5, rho = 0.1), "size must be")
+})

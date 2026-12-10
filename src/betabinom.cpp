@@ -441,10 +441,35 @@ IntegerVector qbetabinom(NumericVector p, IntegerVector size,
 //' @author David Gerard
 // [[Rcpp::export]]
 int rbetabinom_int(int size, double mu, double rho) {
-  double alpha = mu * (1.0 - rho) / rho;
-  double beta = (1.0 - mu) * (1.0 - rho) / rho;
-  double currentp = R::rbeta(alpha, beta);
-  int draw = R::rbinom(size, currentp);
+  // check input --------------------------------------------
+  if (size < 0) {
+    Rcpp::stop("rbetabinom_int: size must be greater than or equal to 0.");
+  }
+  if ((mu < -TOL) | ((1.0 - mu) < -TOL)) {
+    Rcpp::stop("rbetabinom_int: mu must be between 0 and 1.");
+  }
+  if ((rho < -TOL) | ((1.0 - rho) < -TOL)) {
+    Rcpp::stop("rbetabinom_int: rho must be between 0 and 1.");
+  }
+  mu  = std::min(std::max(mu, 0.0), 1.0);
+  rho = std::min(std::max(rho, 0.0), 1.0);
+
+  // boundary cases, matching dbetabinom_double() ----------
+  // (R::rbeta() returns 0.5 when both shapes are infinite, and draws
+  // 0 or 1 with probability 0.5 each when both shapes are 0, ignoring mu.)
+  int draw;
+  if ((mu < TOL) | ((1.0 - mu) < TOL) | (rho < TOL)) {
+    draw = (int)R::rbinom(size, mu);
+  }
+  else if ((1.0 - rho) < TOL) {
+    draw = (R::unif_rand() < mu) ? size : 0;
+  }
+  else {
+    double alpha = mu * (1.0 - rho) / rho;
+    double beta = (1.0 - mu) * (1.0 - rho) / rho;
+    double currentp = R::rbeta(alpha, beta);
+    draw = (int)R::rbinom(size, currentp);
+  }
   return draw;
 }
 
@@ -458,13 +483,13 @@ IntegerVector rbetabinom(int n, IntegerVector size,
                          NumericVector mu, NumericVector rho) {
   // Check input ------------------------------------------
   if ((n != size.length()) && (1 != size.length())){
-    Rcpp::stop("qbetabinom: size must be either of length 1 or n.");
+    Rcpp::stop("rbetabinom: size must be either of length 1 or n.");
   }
   if ((n != mu.length()) && (1 != mu.length())) {
-    Rcpp::stop("qbetabinom: mu must either be of length 1 or n.");
+    Rcpp::stop("rbetabinom: mu must either be of length 1 or n.");
   }
   if ((n != rho.length()) && (1 != rho.length())) {
-    Rcpp::stop("qbetabinom: rho must either be of length 1 or n.");
+    Rcpp::stop("rbetabinom: rho must either be of length 1 or n.");
   }
 
   IntegerVector draws(n);
