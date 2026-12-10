@@ -245,16 +245,30 @@ multidog <- function(refmat,
   assertthat::assert_that(!is.null(colnames(sizemat)))
   assertthat::assert_that(!is.null(rownames(refmat)))
   assertthat::assert_that(!is.null(rownames(sizemat)))
-  if (length(setdiff(colnames(refmat), colnames(sizemat))) != 0) {
+  if (anyDuplicated(colnames(refmat)) || anyDuplicated(colnames(sizemat))) {
+    stop("multidog: refmat and sizemat must not have duplicated column names.")
+  }
+  if (anyDuplicated(rownames(refmat)) || anyDuplicated(rownames(sizemat))) {
+    stop("multidog: refmat and sizemat must not have duplicated row names.")
+  }
+  col_diff <- union(setdiff(colnames(refmat), colnames(sizemat)),
+                    setdiff(colnames(sizemat), colnames(refmat)))
+  if (length(col_diff) != 0) {
     stop(paste0("multidog: refmat and sizemat must have the same column names\n",
                 "The following column names are in the set difference:\n",
-                setdiff(colnames(refmat), colnames(sizemat))))
+                paste(col_diff, collapse = ", ")))
   }
-  if (length(setdiff(rownames(refmat), rownames(sizemat))) != 0) {
+  row_diff <- union(setdiff(rownames(refmat), rownames(sizemat)),
+                    setdiff(rownames(sizemat), rownames(refmat)))
+  if (length(row_diff) != 0) {
     stop(paste0("multidog: refmat and sizemat must have the same row names\n",
                 "The following row names are in the set difference:\n",
-                setdiff(rownames(refmat), rownames(sizemat))))
+                paste(row_diff, collapse = ", ")))
   }
+
+  ## Align sizemat to refmat by name (rows and columns may be in different orders)
+  sizemat <- sizemat[rownames(refmat), colnames(refmat), drop = FALSE]
+
   model <- match.arg(model)
   assertthat::assert_that(length(nc) == 1)
   if (!is.na(nc)) {
