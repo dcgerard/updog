@@ -43,7 +43,11 @@ double dbetabinom_alpha_beta_double(int x, int size, double alpha, double beta, 
 // [[Rcpp::export]]
 double dbernbinom(int x, int size, double mu, bool log) {
   double dout; // the output density
-  if (x == size) {
+  if ((size == 0) && (x == 0)) {
+    // with no draws, x = 0 with probability 1 whatever mu is.
+    dout = 0.0;
+  }
+  else if (x == size) {
     if (mu > TOL) {
       dout = std::log(mu);
     }

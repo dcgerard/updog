@@ -92,3 +92,14 @@ test_that("rbetabinom checks parameter ranges", {
   expect_error(rbetabinom(n = 1, size = 10, mu = 0.5, rho = -0.1), "rho must be between")
   expect_error(rbetabinom(n = 1, size = -1, mu = 0.5, rho = 0.1), "size must be")
 })
+
+test_that("dbetabinom and pbetabinom give probability 1 when size = 0", {
+  ## mu at the boundaries and rho = 1 go through the Bernoulli special case
+  for (mu in c(0, 0.3, 1)) {
+    for (rho in c(0, 0.1, 1)) {
+      expect_equal(dbetabinom(x = 0, size = 0, mu = mu, rho = rho, log = FALSE), 1)
+      expect_equal(dbetabinom(x = 0, size = 0, mu = mu, rho = rho, log = TRUE), 0)
+      expect_equal(pbetabinom(q = 0, size = 0, mu = mu, rho = rho, log_p = FALSE), 1)
+    }
+  }
+})
