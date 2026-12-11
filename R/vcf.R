@@ -318,6 +318,14 @@ export_vcf <- function(obj, filename) {
 #' SNP, the individuals are in the order of the samples in the VCF file,
 #' which may differ from the order in the original \code{inddf}.
 #'
+#' When reading the file, you will likely see the message
+#' \code{[W::bcf_hdr_check_sanity] GL should be declared as Number=G}.
+#' This comes from htslib, which VariantAnnotation uses to read VCF files,
+#' and can be ignored. \code{\link{export_vcf}()} declares \code{GL} (and
+#' \code{GP}) with a fixed \code{Number} of the ploidy plus 1 so that
+#' \code{VariantAnnotation::readVcf()} keeps all of the values for
+#' polyploids. See the "Format of the VCF file" section below.
+#'
 #' To read read counts from a general VCF file (e.g., one produced by a variant
 #' caller) to use in \code{\link{multidog}()}, use \code{\link{import_vcf}()}
 #' instead.
