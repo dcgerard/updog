@@ -245,6 +245,12 @@ multidog <- function(refmat,
   assertthat::assert_that(is.matrix(sizemat))
   assertthat::assert_that(is.numeric(refmat))
   assertthat::assert_that(is.numeric(sizemat))
+  if (nrow(refmat) == 0 || nrow(sizemat) == 0) {
+    stop("multidog: refmat and sizemat must have at least one row (SNP).")
+  }
+  if (ncol(refmat) == 0 || ncol(sizemat) == 0) {
+    stop("multidog: refmat and sizemat must have at least one column (individual).")
+  }
   assertthat::assert_that(!is.null(colnames(refmat)))
   assertthat::assert_that(!is.null(colnames(sizemat)))
   assertthat::assert_that(!is.null(rownames(refmat)))
@@ -307,16 +313,22 @@ multidog <- function(refmat,
   if (!is.null(p2_id)) {
     indlist <- indlist[indlist != p2_id]
   }
+  if (length(indlist) == 0) {
+    stop(paste0("multidog: there are no offspring to genotype.\n",
+                "refmat and sizemat must have at least one column ",
+                "besides p1_id and p2_id."))
+  }
 
   ## Remove NA SNPs ------------------------------------------------------------
-  which_bad_size <- apply(X = (sizemat[, indlist, drop = FALSE] == 0) | is.na(sizemat[, indlist, drop = FALSE]),
-                          MARGIN = 1,
-                          FUN = all)
-  which_bad_ref <- apply(X = is.na(refmat[, indlist, drop = FALSE]),
-                         MARGIN = 1,
-                         FUN = all)
+  ## An individual is usable only if both counts are present and the total
+  ## count is positive. A SNP is bad if no offspring is usable, even when the
+  ## missing refs and the missing/zero sizes fall on different individuals.
+  unusable <- is.na(refmat[, indlist, drop = FALSE]) |
+    is.na(sizemat[, indlist, drop = FALSE]) |
+    sizemat[, indlist, drop = FALSE] == 0
+  which_bad <- apply(X = unusable, MARGIN = 1, FUN = all)
 
-  bad_snps <- unique(c(rownames(sizemat)[which_bad_size], rownames(refmat)[which_bad_ref]))
+  bad_snps <- rownames(refmat)[which_bad]
 
   if (length(bad_snps) > 0) {
     if (length(bad_snps) == nrow(sizemat)) {

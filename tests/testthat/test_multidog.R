@@ -78,3 +78,60 @@ test_that("plot.multidog errors on out-of-range indices", {
   expect_error(plot(x, indices = 0), "indices")
   expect_error(plot(x, indices = 1.5), "indices")
 })
+
+test_that("multidog drops SNPs where no offspring is usable, even with staggered missingness", {
+  set.seed(1)
+  inds <- paste0("i", 1:10)
+  snps <- paste0("s", 1:4)
+  sizemat <- matrix(30, 4, 10, dimnames = list(snps, inds))
+  refmat  <- matrix(stats::rbinom(40, 30, 0.5), 4, 10, dimnames = list(snps, inds))
+
+  ## s2: ref missing for i1-i5, size missing for i6-i10
+  refmat["s2", 1:5]  <- NA
+  sizemat["s2", 6:10] <- NA
+  ## s3: ref missing for i1-i5, size 0 for i6-i10
+  refmat["s3", 1:5]  <- NA
+  sizemat["s3", 6:10] <- 0
+  refmat["s3", 6:10]  <- 0
+
+  utils::capture.output({
+    mout <- multidog(refmat = refmat, sizemat = sizemat,
+                     ploidy = 4, model = "norm", nc = 1)
+  })
+  expect_equal(mout$snpdf$snp, c("s1", "s4"))
+  expect_setequal(unique(mout$inddf$snp), c("s1", "s4"))
+
+  ## A SNP with a single usable offspring is kept
+  refmat["s2", ]  <- NA
+  sizemat["s2", ] <- 0
+  refmat["s2", 1] <- 10
+  sizemat["s2", 1] <- 30
+  utils::capture.output({
+    mout <- multidog(refmat = refmat, sizemat = sizemat,
+                     ploidy = 4, model = "norm", nc = 1)
+  })
+  expect_equal(mout$snpdf$snp, c("s1", "s2", "s4"))
+})
+
+test_that("multidog gives informative errors for empty input and no offspring", {
+  set.seed(1)
+  inds <- paste0("i", 1:3)
+  snps <- paste0("s", 1:2)
+  sizemat <- matrix(30, 2, 3, dimnames = list(snps, inds))
+  refmat  <- matrix(stats::rbinom(6, 30, 0.5), 2, 3, dimnames = list(snps, inds))
+
+  utils::capture.output({
+    expect_error(multidog(refmat = refmat[0, , drop = FALSE],
+                          sizemat = sizemat[0, , drop = FALSE],
+                          ploidy = 4, model = "norm", nc = 1),
+                 "at least one row")
+    expect_error(multidog(refmat = refmat[, 0, drop = FALSE],
+                          sizemat = sizemat[, 0, drop = FALSE],
+                          ploidy = 4, model = "norm", nc = 1),
+                 "at least one column")
+    expect_error(multidog(refmat = refmat[, 1, drop = FALSE],
+                          sizemat = sizemat[, 1, drop = FALSE],
+                          ploidy = 4, model = "s1", p1_id = "i1", nc = 1),
+                 "no offspring")
+  })
+})

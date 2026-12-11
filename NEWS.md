@@ -32,6 +32,9 @@ these are nice fixes:
   filtered those out.
 - `plot.flexdog()` now plots parent gentotypes for `f1pp` and `s1pp`.
 - Document truncation behavior for non-integer reads.
+- `multidog()` used to separately check for all `NA` or all size of `0`. So a mix 
+  of `NA`s and `0`'s could still pass through the filter. This has never been
+  reported to me, so I think it's rare, but it's a nice fix.
 
 # updog 2.1.7
 
