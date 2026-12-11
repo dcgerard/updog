@@ -19,6 +19,8 @@ these are nice fixes:
 - `format_multidog()` now works when you provide it only 1 SNP.
 - `filter_snp()` now drops SNPs whose predicates return `NA`
 - Extra checks on `indices` arguement of `plot_multidog()`.
+- `.Dim` to `dim` and `.Dimnames` to `dimnames` in `stucture()`.
+  This one was a boutique human fix.
 
 # updog 2.1.7
 
