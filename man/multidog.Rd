@@ -14,6 +14,7 @@ multidog(
   p2_id = NULL,
   bias_init = exp(c(-1, -0.5, 0, 0.5, 1)),
   prior_vec = NULL,
+  print_dog = TRUE,
   ...
 )
 }
@@ -66,6 +67,9 @@ over the multiple runs of \code{\link{flexdog_full}()}.}
 \code{model = "custom"} and must otherwise be \code{NULL}. If specified,
 then it should be a vector of length \code{ploidy + 1} with
 non-negative elements that sum to 1.}
+
+\item{print_dog}{A logical. Should the dog be printed when
+\code{multidog()} starts? Set to \code{FALSE} to turn it off.}
 
 \item{...}{Additional parameters to pass to \code{\link{flexdog_full}()}.}
 }

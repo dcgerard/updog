@@ -115,6 +115,8 @@ combine_flex <- function(...) {
 #' @param p2_id The ID of the second parent. This should be a character of
 #'     length 1. This should correspond to a single column name in \code{refmat}
 #'     and \code{sizemat}.
+#' @param print_dog A logical. Should the dog be printed when
+#'     \code{multidog()} starts? Set to \code{FALSE} to turn it off.
 #'
 #' @return A list-like object of two data frames.
 #' \describe{
@@ -227,20 +229,25 @@ multidog <- function(refmat,
                      p2_id = NULL,
                      bias_init = exp(c(-1, -0.5, 0, 0.5, 1)),
                      prior_vec = NULL,
+                     print_dog = TRUE,
                      ...) {
 
-  cat(paste0(  "    |                                   *.#,%    ",
-             "\n   |||                                 *******/  ",
-             "\n |||||||    (**..#**.                  */   **/  ",
-             "\n|||||||||    */****************************/*%   ",
-             "\n   |||    &****..,*.************************/    ",
-             "\n   |||     (....,,,*,...****%********/(******    ",
-             "\n   |||                ,,****%////,,,,./.****/    ",
-             "\n   |||                  /**//         .*///....  ",
-             "\n   |||                  .*/*/%#         .,/   ., ",
-             "\n   |||               , **/   #%         .*    .. ",
-             "\n   |||                               ,,,*        ",
-             "\n\nWorking on it..."))
+  assertthat::assert_that(assertthat::is.flag(print_dog), !is.na(print_dog))
+  if (print_dog) {
+    cat(paste0(  "    |                                   *.#,%    ",
+               "\n   |||                                 *******/  ",
+               "\n |||||||    (**..#**.                  */   **/  ",
+               "\n|||||||||    */****************************/*%   ",
+               "\n   |||    &****..,*.************************/    ",
+               "\n   |||     (....,,,*,...****%********/(******    ",
+               "\n   |||                ,,****%////,,,,./.****/    ",
+               "\n   |||                  /**//         .*///....  ",
+               "\n   |||                  .*/*/%#         .,/   ., ",
+               "\n   |||               , **/   #%         .*    .. ",
+               "\n   |||                               ,,,*        ",
+               "\n\n"))
+  }
+  cat("Working on it...")
 
   ## Check input --------------------------------------------------------------
   assertthat::assert_that(is.matrix(refmat))
