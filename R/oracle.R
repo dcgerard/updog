@@ -55,18 +55,18 @@ oracle_cor <- function(n,
                        od,
                        dist) {
   ## Check input --------------------------------
-  assertthat::are_equal(1, length(n))
-  assertthat::are_equal(1, length(ploidy))
-  assertthat::are_equal(1, length(n))
-  assertthat::are_equal(1, length(seq))
-  assertthat::are_equal(1, length(bias))
-  assertthat::are_equal(1, length(od))
+  assertthat::assert_that(assertthat::are_equal(1, length(n)))
+  assertthat::assert_that(assertthat::are_equal(1, length(ploidy)))
+  assertthat::assert_that(assertthat::are_equal(1, length(n)))
+  assertthat::assert_that(assertthat::are_equal(1, length(seq)))
+  assertthat::assert_that(assertthat::are_equal(1, length(bias)))
+  assertthat::assert_that(assertthat::are_equal(1, length(od)))
   assertthat::assert_that(n > 0)
   assertthat::assert_that(ploidy > 0)
   assertthat::assert_that(seq >= 0, seq <= 1)
   assertthat::assert_that(bias > 0)
   assertthat::assert_that(bias >= 0, bias <= 1)
-  assertthat::are_equal(length(dist), ploidy + 1)
+  assertthat::assert_that(assertthat::are_equal(length(dist), ploidy + 1))
   assertthat::assert_that(all(dist >= 0))
   assertthat::assert_that(abs(sum(dist) - 1) < .Machine$double.eps * 100)
 
@@ -127,7 +127,7 @@ oracle_cor <- function(n,
 #'
 oracle_cor_from_joint <- function(jd) {
   assertthat::assert_that(is.matrix(jd))
-  assertthat::are_equal(nrow(jd), ncol(jd))
+  assertthat::assert_that(assertthat::are_equal(nrow(jd), ncol(jd)))
   assertthat::assert_that(abs(sum(jd) - 1) < .Machine$double.eps * 1000)
 
   ploidy <- ncol(jd) - 1
@@ -182,7 +182,7 @@ oracle_cor_from_joint <- function(jd) {
 #'
 oracle_mis_from_joint <- function(jd) {
   assertthat::assert_that(is.matrix(jd))
-  assertthat::are_equal(nrow(jd), ncol(jd))
+  assertthat::assert_that(assertthat::are_equal(nrow(jd), ncol(jd)))
   assertthat::assert_that(abs(sum(jd) - 1) < .Machine$double.eps * 1000)
 
   return(1 - sum(diag(jd)))
@@ -224,7 +224,7 @@ oracle_mis_from_joint <- function(jd) {
 #'
 oracle_mis_vec_from_joint <- function(jd) {
   assertthat::assert_that(is.matrix(jd))
-  assertthat::are_equal(nrow(jd), ncol(jd))
+  assertthat::assert_that(assertthat::are_equal(nrow(jd), ncol(jd)))
   assertthat::assert_that(abs(sum(jd) - 1) < .Machine$double.eps * 1000)
 
   return(1 - diag(jd) / colSums(jd))

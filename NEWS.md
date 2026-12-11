@@ -1,3 +1,22 @@
+# updog 2.1.8
+
+I am using Claude to find bugs. It hasn't found anything huge, but
+these are nice fixes:
+
+- In `multidog()`, there are extra checks to make sure the **orders** of 
+  the row names and column names for `sizemat` and `refmat` match, rather than 
+  just the sets of names match. If the sets of names match but the
+  orders do not, then it will reorder `sizemat`. A user would really have to
+  mess up for this check to matter, but it's nice to add it.
+- `rbetabinom()` now works properly when `rho = 0` or `rho = 1`. This does not
+  affect `flexdog()` (or its wrappers) since it internally dealt with these
+  cases properly.
+- `dbetabinom()` now works properly when `rho = 0`. This does not affect
+  `flexdog()` (or its wrapper) since it internally dealth with this case
+  properly.
+- `assertthat::are_equal()` to `assertthat::assert_that(assertthat::are_equal())` 
+  in 38 places.
+
 # updog 2.1.7
 
 - `future::availableCores()` -> `parallelly::availableCores()`

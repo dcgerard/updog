@@ -526,37 +526,37 @@ flexdog_full <- function(refvec,
 
   assertthat::assert_that(seq_upper > 0)
   assertthat::assert_that(seq_upper < 1)
-  assertthat::are_equal(length(refvec), length(sizevec))
+  assertthat::assert_that(assertthat::are_equal(length(refvec), length(sizevec)))
   assertthat::assert_that(all(sizevec >= refvec, na.rm = TRUE))
   assertthat::assert_that(all(refvec >= 0, na.rm = TRUE))
-  assertthat::are_equal(1, length(verbose))
-  assertthat::are_equal(1, length(mean_bias))
-  assertthat::are_equal(1, length(var_bias))
-  assertthat::are_equal(1, length(mean_seq))
-  assertthat::are_equal(1, length(var_seq))
-  assertthat::are_equal(1, length(seq))
-  assertthat::are_equal(1, length(bias))
-  assertthat::are_equal(1, length(od))
-  assertthat::are_equal(1, length(mean_od))
-  assertthat::are_equal(1, length(var_od))
-  assertthat::are_equal(1, length(seq_upper))
+  assertthat::assert_that(assertthat::are_equal(1, length(verbose)))
+  assertthat::assert_that(assertthat::are_equal(1, length(mean_bias)))
+  assertthat::assert_that(assertthat::are_equal(1, length(var_bias)))
+  assertthat::assert_that(assertthat::are_equal(1, length(mean_seq)))
+  assertthat::assert_that(assertthat::are_equal(1, length(var_seq)))
+  assertthat::assert_that(assertthat::are_equal(1, length(seq)))
+  assertthat::assert_that(assertthat::are_equal(1, length(bias)))
+  assertthat::assert_that(assertthat::are_equal(1, length(od)))
+  assertthat::assert_that(assertthat::are_equal(1, length(mean_od)))
+  assertthat::assert_that(assertthat::are_equal(1, length(var_od)))
+  assertthat::assert_that(assertthat::are_equal(1, length(seq_upper)))
   assertthat::assert_that(var_bias > 0)
   assertthat::assert_that(var_seq > 0)
   assertthat::assert_that(seq >= 0, seq <= 1)
   assertthat::assert_that(bias > 0)
   assertthat::assert_that(od >= 0, od <= 1)
   assertthat::assert_that(is.logical(verbose))
-  assertthat::are_equal(ploidy %% 1, 0)
+  assertthat::assert_that(assertthat::are_equal(ploidy %% 1, 0))
   assertthat::assert_that(ploidy > 0)
   assertthat::assert_that(tol > 0)
-  assertthat::are_equal(itermax %% 1, 0)
+  assertthat::assert_that(assertthat::are_equal(itermax %% 1, 0))
   assertthat::assert_that(itermax > 0)
   assertthat::assert_that(is.logical(update_bias))
   assertthat::assert_that(is.logical(update_seq))
   assertthat::assert_that(is.logical(update_od))
 
   ## check fs1_alpha -----------------------------------------------
-  assertthat::are_equal(length(fs1_alpha), 1)
+  assertthat::assert_that(assertthat::are_equal(length(fs1_alpha), 1))
   assertthat::assert_that(fs1_alpha <= 1, fs1_alpha >= 0)
 
   ## Check custom --------------------------------------------------
@@ -653,7 +653,7 @@ flexdog_full <- function(refvec,
   if (model == "custom") { ## hack to get around passing more arguments to initialize_pivec
     pivec <- prior_vec
   }
-  assertthat::are_equal(sum(pivec), 1)
+  assertthat::assert_that(assertthat::are_equal(sum(pivec), 1))
   control$pivec <- pivec
 
   ## Run EM ----------------------------------------
@@ -969,9 +969,9 @@ initialize_pivec <- function(ploidy,
                                        "flex",
                                        "uniform",
                                        "custom")) {
-  assertthat::are_equal(1, length(ploidy))
-  assertthat::are_equal(1, length(mode))
-  assertthat::are_equal(ploidy %% 1, 0)
+  assertthat::assert_that(assertthat::are_equal(1, length(ploidy)))
+  assertthat::assert_that(assertthat::are_equal(1, length(mode)))
+  assertthat::assert_that(assertthat::are_equal(ploidy %% 1, 0))
 
   model <- match.arg(model)
   if (model == "flex" | model == "uniform") {
@@ -1203,7 +1203,7 @@ flex_update_pivec <- function(weight_vec,
 #'
 get_q_array <- function(ploidy) {
   assertthat::assert_that(ploidy > 0)
-  assertthat::are_equal(ploidy %% 2, 0)
+  assertthat::assert_that(assertthat::are_equal(ploidy %% 2, 0))
 
   qarray <- array(0, dim = rep(ploidy + 1, 3))
 

@@ -80,8 +80,8 @@ rgeno <- function(n,
                   sigma       = NULL) {
   ## Check input ----------------------------------------------------------
   model <- match.arg(model)
-  assertthat::are_equal(length(ploidy), 1)
-  assertthat::are_equal(length(n), 1)
+  assertthat::assert_that(assertthat::are_equal(length(ploidy), 1))
+  assertthat::assert_that(assertthat::are_equal(length(n), 1))
   assertthat::assert_that(ploidy >= 0)
   if (model == "hw") {
     stopifnot(!is.null(allele_freq))
@@ -276,13 +276,13 @@ rflexdog <- function(sizevec,
                      bias = 1,
                      od = 0.001) {
   ## Check input -----------------------------------------------------------------------
-  assertthat::are_equal(length(sizevec), length(geno))
-  assertthat::are_equal(1, length(ploidy))
-  assertthat::are_equal(1, length(seq))
-  assertthat::are_equal(1, length(bias))
-  assertthat::are_equal(1, length(od))
+  assertthat::assert_that(assertthat::are_equal(length(sizevec), length(geno)))
+  assertthat::assert_that(assertthat::are_equal(1, length(ploidy)))
+  assertthat::assert_that(assertthat::are_equal(1, length(seq)))
+  assertthat::assert_that(assertthat::are_equal(1, length(bias)))
+  assertthat::assert_that(assertthat::are_equal(1, length(od)))
   assertthat::assert_that(ploidy >= 0)
-  assertthat::are_equal(ploidy %% 1, 0)
+  assertthat::assert_that(assertthat::are_equal(ploidy %% 1, 0))
   stopifnot(geno <= ploidy)
   stopifnot(geno >= 0)
   stopifnot(sizevec >= 0)
