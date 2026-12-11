@@ -153,3 +153,29 @@ test_that("no NaN in oracle_joint", {
 
   oracle_plot(jd = jd)
 })
+
+test_that("oracle_mis matches oracle_joint when intermediate genotypes have zero prior", {
+  dlist <- list(c(0.5, 0, 0, 0, 0.5),
+                c(0.4, 0, 0.2, 0, 0.4),
+                c(0, 0.5, 0, 0, 0.5),
+                stats::dbinom(0:4, 4, 0.3))
+  for (dist in dlist) {
+    om <- oracle_mis(n = 50, ploidy = 4, seq = 0.001, bias = 1, od = 0.001, dist = dist)
+    jd <- oracle_joint(n = 50, ploidy = 4, seq = 0.001, bias = 1, od = 0.001, dist = dist)
+    expect_equal(om, oracle_mis_from_joint(jd))
+  }
+  expect_equal(oracle_mis(n = 50, ploidy = 4, seq = 0.001, bias = 1,
+                          od = 0.001, dist = c(0.5, 0, 0, 0, 0.5)),
+               0, tolerance = 10^-8)
+})
+
+test_that("oracle_cor accepts bias > 1 and checks od", {
+  dist <- stats::dbinom(0:4, 4, 0.5)
+  oc <- oracle_cor(n = 20, ploidy = 4, seq = 0.001, bias = 1.5, od = 0.01, dist = dist)
+  jd <- oracle_joint(n = 20, ploidy = 4, seq = 0.001, bias = 1.5, od = 0.01, dist = dist)
+  expect_equal(oc, oracle_cor_from_joint(jd))
+  expect_error(oracle_cor(n = 20, ploidy = 4, seq = 0.001, bias = 0.7, od = 5, dist = dist),
+               "od")
+  expect_error(oracle_cor(n = 20, ploidy = 4, seq = 0.001, bias = 0.7, od = -0.1, dist = dist),
+               "od")
+})

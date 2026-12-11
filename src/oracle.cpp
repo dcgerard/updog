@@ -83,42 +83,27 @@ double oracle_mis(int n,
     xi_vec(i) = xi_double((double)i / (double)ploidy, seq, bias);
   }
 
-  // Find x's that define the boundaries of the bins
-  double val1 = R_NegInf;
-  double val2;
-  int bin_of_0 = -1; // bin that x = 0 belongs to
-
-  for (int k = 0; k <= ploidy; k++) {
-    val2 = dbetabinom_double(0, n, xi_vec(k), od, true) + ldist(k);
-    if (val2 > val1) {
-      bin_of_0 = k;
-      val1 = val2;
-    }
-  }
-
-  if (bin_of_0 == -1) {
-    Rcpp::stop("oracle_miss: bin_of_0 not initialized.");
-  }
-
-  // Sum up the max probabilities.
-  int current_bin = bin_of_0;
-  NumericVector lpbin(ploidy + 1, R_NegInf);
-
+  // The oracle classifies each x to the genotype with the largest joint
+  // probability, so the probability of a correct call is
+  // sum_x max_k p(x | k) * dist(k). Take the max over all genotypes for every
+  // x (as oracle_joint() and oracle_mis_vec() do) instead of assuming the
+  // classified genotype only ever steps up by one as x increases. That
+  // assumption fails when an intermediate genotype has prior probability 0.
+  double lp_correct = R_NegInf; // log-probability of a correct call
+  double max_val;
+  double post_val;
   for (int x = 0; x <= n; x++) {
-    if (current_bin < ploidy) {
-      val1 = dbetabinom_double(x, n, xi_vec(current_bin), od, true) + ldist(current_bin);
-      val2 = dbetabinom_double(x, n, xi_vec(current_bin + 1), od, true) + ldist(current_bin + 1);
-      if (val2 > val1) {
-        current_bin++;
-        val1 = val2;
+    max_val = R_NegInf;
+    for (int k = 0; k <= ploidy; k++) {
+      post_val = dbetabinom_double(x, n, xi_vec(k), od, true) + ldist(k);
+      if (max_val < post_val) {
+        max_val = post_val;
       }
-    } else {
-      val1 = dbetabinom_double(x, n, xi_vec(current_bin), od, true) + ldist(current_bin);
     }
-    lpbin(current_bin) = log_sum_exp_2(lpbin(current_bin), val1);
+    lp_correct = log_sum_exp_2(lp_correct, max_val);
   }
 
-  double miss_error = 1.0 - std::exp(log_sum_exp(lpbin));
+  double miss_error = 1.0 - std::exp(lp_correct);
 
   return miss_error;
 }

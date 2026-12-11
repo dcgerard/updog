@@ -65,7 +65,7 @@ oracle_cor <- function(n,
   assertthat::assert_that(ploidy > 0)
   assertthat::assert_that(seq >= 0, seq <= 1)
   assertthat::assert_that(bias > 0)
-  assertthat::assert_that(bias >= 0, bias <= 1)
+  assertthat::assert_that(od >= 0, od <= 1)
   assertthat::assert_that(assertthat::are_equal(length(dist), ploidy + 1))
   assertthat::assert_that(all(dist >= 0))
   assertthat::assert_that(abs(sum(dist) - 1) < .Machine$double.eps * 100)

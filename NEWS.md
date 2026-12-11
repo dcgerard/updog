@@ -24,6 +24,10 @@ these are nice fixes:
 - Fixed an error message in `flexdog_full()`.
 - Cleaner code on dealing with `NA`s in `flexdog_full()`.
 - Have `wem()` fall back to vanilla `em()` when accelerated update fails.
+- `oracle_cor()` checks `bias` correctly now.
+- `oracle_mis()` works when you have 0 prior probability at an intermediate genotype.
+  E.g., it failed if the prior was `c(0.5, 0, 0.5)` but will now succeed. It
+  now matches the behavior of `oracle_mis_from_joint()` (which was always correct).
 
 # updog 2.1.7
 
