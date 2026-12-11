@@ -16,6 +16,9 @@ these are nice fixes:
   properly.
 - `assertthat::are_equal()` to `assertthat::assert_that(assertthat::are_equal())` 
   in 38 places.
+- `format_multidog()` now works when you provide it only 1 SNP.
+- `filter_snp()` now drops SNPs whose predicates return `NA`
+- Extra checks on `indices` arguement of `plot_multidog()`.
 
 # updog 2.1.7
 

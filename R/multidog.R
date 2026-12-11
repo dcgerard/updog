@@ -518,7 +518,9 @@ is.multidog <- function(x) {
 plot.multidog <- function(x, indices = seq(1, min(5, nrow(x$snpdf))), ...) {
   assertthat::assert_that(is.multidog(x))
 
-  all(indices <= nrow(x$snpdf))
+  assertthat::assert_that(is.numeric(indices))
+  assertthat::assert_that(all(indices %% 1 == 0))
+  assertthat::assert_that(all(indices >= 1 & indices <= nrow(x$snpdf)))
 
   pllist <- list()
   for (i in seq_along(indices)) {
@@ -598,7 +600,7 @@ format_multidog <- function(x, varname = "geno") {
     matout <- reshape2::acast(data      = x$inddf[, c("ind", "snp", varname)],
                               formula   = snp ~ ind,
                               value.var = varname)
-    matout <- matout[match(snporder, rownames(matout)), ]
+    matout <- matout[match(snporder, rownames(matout)), , drop = FALSE]
   } else {
     matout <- reshape2::acast(
       data = reshape2::melt(data = x$inddf[, c("ind", "snp", varname)],
@@ -608,7 +610,7 @@ format_multidog <- function(x, varname = "geno") {
       value.var = "value"
     )
     names(dimnames(matout)) <- c("snp", "ind", "variable")
-    matout <- matout[match(snporder, dimnames(matout)[["snp"]]), , ]
+    matout <- matout[match(snporder, dimnames(matout)[["snp"]]), , , drop = FALSE]
   }
 
   return(matout)
@@ -650,6 +652,7 @@ format_multidog <- function(x, varname = "geno") {
 filter_snp <- function(x, expr) {
   assertthat::assert_that(is.multidog(x))
   cond <- eval(expr = substitute(expr), envir = x$snpdf)
+  cond <- cond & !is.na(cond)
   x$snpdf <- x$snpdf[cond, , drop = FALSE]
   goodsnps <- x$snpdf$snp
   x$inddf <- x$inddf[x$inddf$snp %in% goodsnps, , drop = FALSE]
