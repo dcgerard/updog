@@ -136,10 +136,12 @@ columns should index the individuals. Row names are how we ID the SNPs
 and column names are how we ID the individuals, and so they are required
 attributes.
 
-If your data are in VCF files, I would recommend importing them using the
+If your data are in VCF files, you can use \code{\link{import_vcf}()} to
+read the read counts into \code{refmat} and \code{sizemat}. It uses the
 VariantAnnotation package from Bioconductor
-\url{https://bioconductor.org/packages/VariantAnnotation/}. It's a great
-VCF parser.
+\url{https://bioconductor.org/packages/VariantAnnotation/}, which is a great
+VCF parser. You can save the output of \code{multidog()} to a VCF file with
+\code{\link{export_vcf}()}.
 
 See the details of \code{\link{flexdog}} for the possible values of
 \code{model}.

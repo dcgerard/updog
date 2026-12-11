@@ -35,6 +35,7 @@ these are nice fixes:
 - `multidog()` used to separately check for all `NA` or all size of `0`. So a mix 
   of `NA`s and `0`'s could still pass through the filter. This has never been
   reported to me, so I think it's rare, but it's a nice fix.
+- Added `export_vcf()`, `import_vcf()`, and `reimport_vcf()`.
 
 # updog 2.1.7
 

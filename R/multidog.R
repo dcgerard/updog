@@ -32,10 +32,12 @@ combine_flex <- function(...) {
 #' and column names are how we ID the individuals, and so they are required
 #' attributes.
 #'
-#' If your data are in VCF files, I would recommend importing them using the
+#' If your data are in VCF files, you can use \code{\link{import_vcf}()} to
+#' read the read counts into \code{refmat} and \code{sizemat}. It uses the
 #' VariantAnnotation package from Bioconductor
-#' \url{https://bioconductor.org/packages/VariantAnnotation/}. It's a great
-#' VCF parser.
+#' \url{https://bioconductor.org/packages/VariantAnnotation/}, which is a great
+#' VCF parser. You can save the output of \code{multidog()} to a VCF file with
+#' \code{\link{export_vcf}()}.
 #'
 #' See the details of \code{\link{flexdog}} for the possible values of
 #' \code{model}.
@@ -673,143 +675,4 @@ filter_snp <- function(x, expr) {
   goodsnps <- x$snpdf$snp
   x$inddf <- x$inddf[x$inddf$snp %in% goodsnps, , drop = FALSE]
   return(x)
-}
-
-
-
-
-#' Save the output of \code{\link{multidog}()} to a VCF file.
-#'
-#' This is an experimental function to save the output of
-#' \code{\link{multidog}()} to a VCF file.
-#'
-#' This function uses the Bioconductor packages VariantAnnotation,
-#' GenomicRanges, S4Vectors, and IRanges. You can install these using the
-#' BiocManager package via:
-#'
-#' \code{install.packages("BiocManager")}
-#'
-#' \code{BiocManager::install(c("VariantAnnotation", "GenomicRanges", "S4Vectors", "IRanges"))}
-#'
-#' To read more about the VCF format, see the official documentation
-#' on the Samtools website: \url{https://samtools.github.io/hts-specs/}.
-#'
-#' @param obj An object of class \code{\link{multidog}()}.
-#' @param filename A string, the path to save the VCF file.
-#'
-#' @examples
-#' \donttest{
-#' library(VariantAnnotation)
-#' data("snpdat")
-#' refmat <- reshape2::acast(data = snpdat,
-#'                           formula = snp ~ id,
-#'                           value.var = "counts")
-#' sizemat <- reshape2::acast(data = snpdat,
-#'                            formula = snp ~ id,
-#'                            value.var = "size")
-#' mout <- multidog(refmat = refmat,
-#'                  sizemat = sizemat,
-#'                  ploidy = 6,
-#'                  model = "s1",
-#'                  p1_id = "Xushu18")
-#' export_vcf(obj = mout, filename = "./sweet_potato.vcf")
-#' spvcf <- readVcf("./sweet_potato.vcf")
-#' }
-#'
-#' @noRd
-export_vcf <- function(obj, filename) {
-  if (requireNamespace("VariantAnnotation", quietly = TRUE) &&
-      requireNamespace("GenomicRanges", quietly = TRUE) &&
-      requireNamespace("S4Vectors", quietly = TRUE) &&
-      requireNamespace("IRanges", quietly = TRUE)) {
-
-    ## Get sample neames
-    indvec <- colnames(format_multidog(x = obj, varname = "postmean"))
-
-    ploidy <- unique(obj$snpdf$ploidy)
-    stopifnot(length(ploidy) == 1)
-    obj$inddf$alt <- obj$inddf$size - obj$inddf$ref
-    geno <- S4Vectors::SimpleList(
-      AD = format_multidog(x = obj, varname = c("alt", "ref")),
-      DP = format_multidog(x = obj, varname = "size"),
-      DS = format_multidog(x = obj, varname = "postmean"),
-      GP = format_multidog(x = obj, varname = paste0("Pr_", 0:ploidy)),
-      GL = format_multidog(x = obj, varname = paste0("logL_", 0:ploidy)) / log(10)
-    )
-    for (i in seq_along(geno)) {
-      dimnames(geno[[i]]) <- NULL
-    }
-
-    nind <- ncol(geno$AD)
-    nsnp <- nrow(obj$snpdf)
-
-    infodf <- S4Vectors::DataFrame(
-      row.names = c("snp",
-                    "bias",
-                    "seq",
-                    "od",
-                    "prop_mis",
-                    "llike",
-                    "ploidy",
-                    "model",
-                    paste0("Pr_", 0:ploidy)),
-      Description = c("SNP name",
-                      "Allele bias",
-                      "Sequencing error rate",
-                      "Overdispersion",
-                      "Proportion of individuals genotyped incorrectly",
-                      "Maximized marginal log-likelihood",
-                      "Ploidy",
-                      "Model used",
-                      paste0("Prior probability of dosage ", 0:ploidy)),
-      Type = c("String", "Float", "Float", "Float",
-               "Float", "Float", "Integer", "String",
-               rep("Float", ploidy + 1)),
-      Number = 1)
-
-    vcfobj <- VariantAnnotation::VCF(
-      rowRanges = GenomicRanges::GRanges(
-        seqnames=paste0("snp:", seq_len(nsnp)),
-        ranges=NULL,
-        strand=NULL,
-        seqinfo = NULL,
-        names = obj$snpdf$snp),
-      colData = S4Vectors::DataFrame(row.names = indvec),
-      exptData = list(
-        header = VariantAnnotation::VCFHeader(
-          reference = character(),
-          samples = indvec,
-          header = IRanges::DataFrameList(
-            fileformat = S4Vectors::DataFrame(row.names = "fileformat", Value = "VCFv4.3"),
-            fileDate = S4Vectors::DataFrame(row.names = "fileDate", Value = gsub("-", "", Sys.Date())),
-            source = S4Vectors::DataFrame(row.names = "source", Value = paste0("updogv", utils::packageVersion("updog"))),
-            FORMAT = S4Vectors::DataFrame(row.names = c("AD", "DP", "DS", "GP", "GL"),
-                                          Number = c(2, "1", "1", as.character(ploidy + 1), as.character(ploidy + 1)),
-                                          Type = c("Integer", "Integer", "Float", "Float", "Float"),
-                                          Description = c("Read depth for each allele",
-                                                          "Read depth",
-                                                          "Posterior mean genotype",
-                                                          "Genotype posterior probabilities",
-                                                          "Genotype likelihoods")),
-            INFO = infodf
-            )
-          )
-        ),
-      fixed = as(matrix(nrow = nsnp, ncol = 0), "DataFrame"),
-      geno = geno,
-      info = as(obj$snpdf[, row.names(infodf)], "DataFrame"),
-      collapsed = TRUE,
-      verbose = TRUE
-      )
-
-    VariantAnnotation::writeVcf(obj = vcfobj, filename = filename)
-  } else {
-    message(paste0("Need to have VariantAnnotation, S4Vectors,\n",
-                   "GenomicRanges, and IRanges installed to run",
-                   "\nexport_vcf()\n",
-                   "To install, run in R:\n\n",
-                   "install.packages(\"BiocManager\")\n",
-                   "BiocManager::install(c(\"VariantAnnotation\",",
-                   " \"GenomicRanges\", \"S4Vectors\", \"IRanges\"))\n"))
-  }
 }
