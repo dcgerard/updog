@@ -40,7 +40,8 @@ Imports:
     doRNG,
     methods,
     iterators,
-    parallelly
+    parallelly,
+    progressr
 Suggests: 
     covr,
     testthat (>= 3.0.0),

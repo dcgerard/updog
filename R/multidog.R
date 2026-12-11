@@ -117,6 +117,10 @@ combine_flex <- function(...) {
 #'     and \code{sizemat}.
 #' @param print_dog A logical. Should the dog be printed when
 #'     \code{multidog()} starts? Set to \code{FALSE} to turn it off.
+#' @param progress A logical. Should a progress bar be shown while the
+#'     SNPs are genotyped? The default is to show one only in interactive
+#'     sessions. The progress bar is created by the progressr package, so
+#'     you can change how it looks with \code{progressr::handlers()}.
 #'
 #' @return A list-like object of two data frames.
 #' \describe{
@@ -230,9 +234,11 @@ multidog <- function(refmat,
                      bias_init = exp(c(-1, -0.5, 0, 0.5, 1)),
                      prior_vec = NULL,
                      print_dog = TRUE,
+                     progress = interactive(),
                      ...) {
 
   assertthat::assert_that(assertthat::is.flag(print_dog), !is.na(print_dog))
+  assertthat::assert_that(assertthat::is.flag(progress), !is.na(progress))
   if (print_dog) {
     cat(paste0(  "    |                                   *.#,%    ",
                "\n   |||                                 *******/  ",
@@ -247,7 +253,6 @@ multidog <- function(refmat,
                "\n   |||                               ,,,*        ",
                "\n\n"))
   }
-  cat("Working on it...")
 
   ## Check input --------------------------------------------------------------
   assertthat::assert_that(is.matrix(refmat))
@@ -390,6 +395,13 @@ multidog <- function(refmat,
   p1_size <- NULL
   p2_ref <- NULL
   p2_size <- NULL
+  ## progressr relays progress updates from the parallel workers
+  progressr::with_progress(enable = progress, expr = {
+  if (progress) {
+    p <- progressr::progressor(steps = length(snplist))
+  } else {
+    p <- function(...) invisible(NULL)
+  }
   retlist <- foreach::foreach(current_snp   = iterators::iter(snplist),
                               refvec        = iterators::iter(refmat, by = "row"),
                               sizevec       = iterators::iter(sizemat, by = "row"),
@@ -479,15 +491,20 @@ multidog <- function(refmat,
                                   fout$postmat,
                                   fout$genologlike)
 
+                                p()
+
                                 list(snpdf = snpprop, inddf = indprop)
                               }
+  })
 
   names(retlist) <- c("snpdf", "inddf")
   attr(retlist, "rng") <- NULL
   attr(retlist, "doRNG_version") <- NULL
   class(retlist) <- "multidog"
 
-  cat("done!")
+  if (progress) {
+    cat("Done!")
+  }
 
   return(retlist)
 }

@@ -15,6 +15,7 @@ multidog(
   bias_init = exp(c(-1, -0.5, 0, 0.5, 1)),
   prior_vec = NULL,
   print_dog = TRUE,
+  progress = interactive(),
   ...
 )
 }
@@ -70,6 +71,11 @@ non-negative elements that sum to 1.}
 
 \item{print_dog}{A logical. Should the dog be printed when
 \code{multidog()} starts? Set to \code{FALSE} to turn it off.}
+
+\item{progress}{A logical. Should a progress bar be shown while the
+SNPs are genotyped? The default is to show one only in interactive
+sessions. The progress bar is created by the progressr package, so
+you can change how it looks with \code{progressr::handlers()}.}
 
 \item{...}{Additional parameters to pass to \code{\link{flexdog_full}()}.}
 }

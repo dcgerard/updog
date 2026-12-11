@@ -35,6 +35,8 @@ these are nice fixes:
 - `multidog()` used to separately check for all `NA` or all size of `0`. So a mix 
   of `NA`s and `0`'s could still pass through the filter. This has never been
   reported to me, so I think it's rare, but it's a nice fix.
+- You can now suppress the `multidog()` with `print_dog = FALSE`.
+- Uses `{progressr}` to print optionally print the progress of `multidog()`.
 - Added `export_vcf()`, `import_vcf()`, and `reimport_vcf()`.
   - These were written by Claude and checked by me. 
   - It handles bgzipped files, various fields for input data.
