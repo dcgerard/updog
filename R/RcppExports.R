@@ -142,17 +142,28 @@ wem_obj <- function(pivec, weight_vec, lmat, lambda) {
 #' EM algorithm to fit weighted ash objective.
 #'
 #' Solves the following optimization problem
-#' \deqn{\max_{\pi} \sum_k w_k \log(\sum_j \pi_j \ell_jk).}
-#' It does this using a weighted EM algorithm.
+#' \deqn{\max_{\pi} \sum_k w_k \log\left(\sum_j \pi_j \ell_{jk}\right) + \lambda \sum_j \log(\pi_j),}
+#' subject to \eqn{\pi_j \geq 0} and \eqn{\sum_j \pi_j = 1}. Equivalently, it maximizes
+#' \eqn{\prod_k \left(\sum_j \pi_j \ell_{jk}\right)^{w_k} \prod_j \pi_j^{\lambda}}.
+#' When \eqn{\lambda > 0}, this is the posterior mode under a
+#' Dirichlet\eqn{(\lambda + 1, \ldots, \lambda + 1)} prior on \eqn{\pi}.
+#' It does this using a weighted EM algorithm, accelerated with SQUAREM.
 #'
 #' @param weight_vec A vector of weights. Each element of \code{weight_vec} corresponds
 #'     to a column of \code{lmat}.
 #' @param lmat A matrix of inner weights. The columns are the "individuals" and the rows are the "classes."
 #' @param pi_init The initial values of \code{pivec}. Each element of \code{pi_init}
-#'     corresponds to a row of \code{lmat}.
-#' @param itermax The maximum number of EM iterations to take.
-#' @param obj_tol The objective stopping criterion.
-#' @param lambda The penalty on the pi's. Should be greater than 0 and really really small.
+#'     corresponds to a row of \code{lmat}. The elements must be non-negative
+#'     and are rescaled to sum to one. Classes that start at 0 stay at 0.
+#'     Defaults to \code{NULL}, which starts every class at
+#'     \code{1 / nrow(lmat)}.
+#' @param itermax The maximum number of SQUAREM iterations to take. Each
+#'     iteration uses up to three EM updates. Defaults to 1000.
+#' @param obj_tol The algorithm stops when the absolute change in the
+#'     objective between iterations is less than \code{obj_tol}.
+#'     Defaults to \code{10^-6}.
+#' @param lambda The non-negative penalty on the pi's. Defaults to 0,
+#'     which gives the (unpenalized) maximum likelihood estimate.
 #'
 #' @return A vector of numerics.
 #'
@@ -175,8 +186,10 @@ wem_obj <- function(pivec, weight_vec, lmat, lambda) {
 #'     itermax    = 100,
 #'     obj_tol    = 10^-6)
 #'
+#' ## Using the defaults
+#' wem(weight_vec = weight_vec, lmat = lmat)
 #'
-wem <- function(weight_vec, lmat, pi_init, lambda, itermax, obj_tol) {
+wem <- function(weight_vec, lmat, pi_init = NULL, lambda = 0.0, itermax = 1000L, obj_tol = 1e-6) {
     .Call('_updog_wem', PACKAGE = 'updog', weight_vec, lmat, pi_init, lambda, itermax, obj_tol)
 }
 

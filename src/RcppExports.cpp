@@ -420,14 +420,14 @@ BEGIN_RCPP
 END_RCPP
 }
 // wem
-arma::vec wem(arma::vec weight_vec, arma::mat lmat, arma::vec pi_init, long double lambda, int itermax, double obj_tol);
+arma::vec wem(arma::vec weight_vec, arma::mat lmat, Rcpp::Nullable<Rcpp::NumericVector> pi_init, long double lambda, int itermax, double obj_tol);
 RcppExport SEXP _updog_wem(SEXP weight_vecSEXP, SEXP lmatSEXP, SEXP pi_initSEXP, SEXP lambdaSEXP, SEXP itermaxSEXP, SEXP obj_tolSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< arma::vec >::type weight_vec(weight_vecSEXP);
     Rcpp::traits::input_parameter< arma::mat >::type lmat(lmatSEXP);
-    Rcpp::traits::input_parameter< arma::vec >::type pi_init(pi_initSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericVector> >::type pi_init(pi_initSEXP);
     Rcpp::traits::input_parameter< long double >::type lambda(lambdaSEXP);
     Rcpp::traits::input_parameter< int >::type itermax(itermaxSEXP);
     Rcpp::traits::input_parameter< double >::type obj_tol(obj_tolSEXP);

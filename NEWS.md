@@ -23,6 +23,7 @@ these are nice fixes:
   This one was a boutique human fix.
 - Fixed an error message in `flexdog_full()`.
 - Cleaner code on dealing with `NA`s in `flexdog_full()`.
+- Have `wem()` fall back to vanilla `em()` when accelerated update fails.
 
 # updog 2.1.7
 
