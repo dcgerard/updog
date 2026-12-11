@@ -21,9 +21,13 @@ flexdog(
 )
 }
 \arguments{
-\item{refvec}{A vector of counts of reads of the reference allele.}
+\item{refvec}{A vector of counts of reads of the reference allele.
+These should be whole numbers. Non-integer values are truncated
+toward zero when computing likelihoods (e.g., 3.7 is treated as 3).}
 
-\item{sizevec}{A vector of total counts.}
+\item{sizevec}{A vector of total counts.
+These should be whole numbers. Non-integer values are truncated
+toward zero when computing likelihoods (e.g., 3.7 is treated as 3).}
 
 \item{ploidy}{The ploidy of the species. Assumed to be the same for each
 individual.}
@@ -33,17 +37,25 @@ See Details for possible values.}
 
 \item{p1ref}{The reference counts for the first parent if
 \code{model = "f1"} or \code{model = "f1pp"}, or for
-the only parent if \code{model = "s1"} or \code{model = "s1pp"}.}
+the only parent if \code{model = "s1"} or \code{model = "s1pp"}.
+This should be a whole number. A non-integer value is truncated
+toward zero when computing likelihoods (e.g., 3.7 is treated as 3).}
 
 \item{p1size}{The total counts for the first parent if
 \code{model = "f1"} or \code{model = "f1pp"},
-or for the only parent if \code{model = "s1"} or \code{model = "s1pp"}.}
+or for the only parent if \code{model = "s1"} or \code{model = "s1pp"}.
+This should be a whole number. A non-integer value is truncated
+toward zero when computing likelihoods (e.g., 3.7 is treated as 3).}
 
 \item{p2ref}{The reference counts for the second parent if
-\code{model = "f1"} or \code{model = "f1pp"}.}
+\code{model = "f1"} or \code{model = "f1pp"}.
+This should be a whole number. A non-integer value is truncated
+toward zero when computing likelihoods (e.g., 3.7 is treated as 3).}
 
 \item{p2size}{The total counts for the second parent if
-\code{model = "f1"} or \code{model = "f1pp"}.}
+\code{model = "f1"} or \code{model = "f1pp"}.
+This should be a whole number. A non-integer value is truncated
+toward zero when computing likelihoods (e.g., 3.7 is treated as 3).}
 
 \item{snpname}{A string. The name of the SNP under consideration.
 This is just returned in the \code{input} list for your reference.}

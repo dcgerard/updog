@@ -21,12 +21,16 @@ multidog(
 \item{refmat}{A matrix of reference read counts. The columns index
 the individuals and the rows index the markers (SNPs). This matrix must have
 rownames (for the names of the markers) and column names (for the names
-of the individuals). These names must match the names in \code{sizemat}.}
+of the individuals). These names must match the names in \code{sizemat}.
+The counts should be whole numbers. Non-integer values are truncated
+toward zero when computing likelihoods (e.g., 3.7 is treated as 3).}
 
 \item{sizemat}{A matrix of total read counts. The columns index
 the individuals and the rows index the markers (SNPs). This matrix must have
 rownames (for the names of the markers) and column names (for the names
-of the individuals). These names must match the names in \code{refmat}.}
+of the individuals). These names must match the names in \code{refmat}.
+The counts should be whole numbers. Non-integer values are truncated
+toward zero when computing likelihoods (e.g., 3.7 is treated as 3).}
 
 \item{ploidy}{The ploidy of the species. Assumed to be the same for each
 individual.}

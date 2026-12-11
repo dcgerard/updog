@@ -1,6 +1,6 @@
 # updog 2.1.8
 
-I am using Claude to find bugs. It hasn't found anything huge, but
+I am using Claude to find bugs. It hasn't found anything huge (whew!), but
 these are nice fixes:
 
 - In `multidog()`, there are extra checks to make sure the **orders** of 
@@ -28,6 +28,10 @@ these are nice fixes:
 - `oracle_mis()` works when you have 0 prior probability at an intermediate genotype.
   E.g., it failed if the prior was `c(0.5, 0, 0.5)` but will now succeed. It
   now matches the behavior of `oracle_mis_from_joint()` (which was always correct).
+- `flexdog()` now errors when the SNP has no reads. `multidog()` already 
+  filtered those out.
+- `plot.flexdog()` now plots parent gentotypes for `f1pp` and `s1pp`.
+- Document truncation behavior for non-integer reads.
 
 # updog 2.1.7
 

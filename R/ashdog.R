@@ -250,7 +250,11 @@ flexdog <- function(refvec,
 #' will be the estimated allele dosage of the alternative allele.
 #'
 #' @param refvec A vector of counts of reads of the reference allele.
+#'     These should be whole numbers. Non-integer values are truncated
+#'     toward zero when computing likelihoods (e.g., 3.7 is treated as 3).
 #' @param sizevec A vector of total counts.
+#'     These should be whole numbers. Non-integer values are truncated
+#'     toward zero when computing likelihoods (e.g., 3.7 is treated as 3).
 #' @param ploidy The ploidy of the species. Assumed to be the same for each
 #'     individual.
 #' @param model What form should the prior (genotype distribution) take?
@@ -288,13 +292,21 @@ flexdog <- function(refvec,
 #' @param p1ref The reference counts for the first parent if
 #'     \code{model = "f1"} or \code{model = "f1pp"}, or for
 #'     the only parent if \code{model = "s1"} or \code{model = "s1pp"}.
+#'     This should be a whole number. A non-integer value is truncated
+#'     toward zero when computing likelihoods (e.g., 3.7 is treated as 3).
 #' @param p1size The total counts for the first parent if
 #'     \code{model = "f1"} or \code{model = "f1pp"},
 #'     or for the only parent if \code{model = "s1"} or \code{model = "s1pp"}.
+#'     This should be a whole number. A non-integer value is truncated
+#'     toward zero when computing likelihoods (e.g., 3.7 is treated as 3).
 #' @param p2ref The reference counts for the second parent if
 #'     \code{model = "f1"} or \code{model = "f1pp"}.
+#'     This should be a whole number. A non-integer value is truncated
+#'     toward zero when computing likelihoods (e.g., 3.7 is treated as 3).
 #' @param p2size The total counts for the second parent if
 #'     \code{model = "f1"} or \code{model = "f1pp"}.
+#'     This should be a whole number. A non-integer value is truncated
+#'     toward zero when computing likelihoods (e.g., 3.7 is treated as 3).
 #' @param snpname A string. The name of the SNP under consideration.
 #'     This is just returned in the \code{input} list for your reference.
 #' @param prior_vec The pre-specified genotype distribution. Only used if
@@ -600,6 +612,14 @@ flexdog_full <- function(refvec,
     stop("Currently, `model = \"f1pp\"` and `model = \"s1pp\"` are only supported when ploidy = 4.")
   }
 
+  ## Need at least one individual with reads ------------------------------
+  if (!any(!is.na(refvec) & !is.na(sizevec) & sizevec > 0)) {
+    stop(paste0("flexdog: no individuals have any reads",
+                if (!is.null(snpname)) paste0(" at SNP ", snpname) else "",
+                ".\nAll elements of sizevec are 0 or missing ",
+                "(or refvec is missing wherever sizevec is positive)."))
+  }
+
   ## Initialization for HW
   mode <- mean(refvec / sizevec, na.rm = TRUE)
 
@@ -900,6 +920,12 @@ plot.flexdog <- function(x, use_colorblind = TRUE, ...) {
   } else if (x$input$model == "f1") {
     p1geno <- x$par$p1geno
     p2geno <- x$par$p2geno
+  } else if (x$input$model == "s1pp") {
+    p1geno <- x$par$ell1
+    p2geno <- NULL
+  } else if (x$input$model == "f1pp") {
+    p1geno <- x$par$ell1
+    p2geno <- x$par$ell2
   } else {
     p1geno <- NULL
     p2geno <- NULL

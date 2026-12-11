@@ -200,3 +200,15 @@ test_that("norm update in flexdog works in corner case", {
                   pivec = c(0.0615730322441616, 0.248135688999703, 0.37498957281657, 0.25186431090365, 0.0634373950359155))
   expect_error(flex_update_pivec(weight_vec = weight_vec, model = "norm", control = control), NA)
 })
+
+test_that("flexdog gives an informative error when there are no reads", {
+  expect_error(flexdog(refvec = c(0, 0), sizevec = c(0, 0), ploidy = 4,
+                       model = "norm", verbose = FALSE),
+               "no individuals have any reads")
+  expect_error(flexdog(refvec = c(NA, 0), sizevec = c(NA, 0), ploidy = 4,
+                       model = "hw", verbose = FALSE, snpname = "snp1"),
+               "no individuals have any reads at SNP snp1")
+  ## one individual with reads is enough
+  expect_no_error(flexdog(refvec = c(0, 3), sizevec = c(0, 10), ploidy = 4,
+                       model = "hw", verbose = FALSE))
+})
