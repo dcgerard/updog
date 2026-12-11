@@ -21,6 +21,8 @@ these are nice fixes:
 - Extra checks on `indices` arguement of `plot_multidog()`.
 - `.Dim` to `dim` and `.Dimnames` to `dimnames` in `stucture()`.
   This one was a boutique human fix.
+- Fixed an error message in `flexdog_full()`.
+- Cleaner code on dealing with `NA`s in `flexdog_full()`.
 
 # updog 2.1.7
 

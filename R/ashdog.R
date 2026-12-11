@@ -582,7 +582,7 @@ flexdog_full <- function(refvec,
     stop("flexdog: p1ref and p1size either need to be both NULL or both non-NULL.")
   }
   if ((is.null(p2ref) & !is.null(p2size)) | (!is.null(p2ref) & is.null(p2size))) {
-    stop("flexdog: p1ref and p1size either need to be both NULL or both non-NULL.")
+    stop("flexdog: p2ref and p2size either need to be both NULL or both non-NULL.")
   }
   if (!is.null(p1ref)) {
     stopifnot(p1ref >= 0, p1size >= p1ref)
@@ -830,15 +830,15 @@ flexdog_full <- function(refvec,
   temp[not_na_vec]          <- sizevec
   return_list$input$sizevec <- temp
 
-  temp             <- rep(NA, nrow = length(not_na_vec))
+  temp             <- rep(NA, length.out = length(not_na_vec))
   temp[not_na_vec] <- return_list$geno
   return_list$geno <- temp
 
-  temp                    <- rep(NA, nrow = length(not_na_vec))
+  temp                    <- rep(NA, length.out = length(not_na_vec))
   temp[not_na_vec]        <- return_list$maxpostprob
   return_list$maxpostprob <- temp
 
-  temp                 <- rep(NA, nrow = length(not_na_vec))
+  temp                 <- rep(NA, length.out = length(not_na_vec))
   temp[not_na_vec]     <- return_list$postmean
   return_list$postmean <- temp
 
