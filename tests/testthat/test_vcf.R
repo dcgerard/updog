@@ -176,3 +176,38 @@ test_that("reimport_vcf refuses files not written by export_vcf", {
   write_test_vcf(vcffile)
   expect_error(reimport_vcf(vcffile), "not written by export_vcf")
 })
+
+test_that("export_vcf rejects SNP names that would break the VCF, but allows colons", {
+  skip_vcf()
+  fit <- fit_snpdat()
+  mout <- fit$mout
+  rename <- function(obj, newnames) {
+    obj$snpdf$snp <- newnames[match(obj$snpdf$snp, rownames(fit$refmat))]
+    obj$inddf$snp <- newnames[match(obj$inddf$snp, rownames(fit$refmat))]
+    obj
+  }
+  vcffile <- tempfile(fileext = ".vcf")
+  on.exit(unlink(vcffile), add = TRUE)
+
+  expect_error(export_vcf(rename(mout, c("a b", "c;d", "ok")), vcffile),
+               "SNP names cannot contain")
+  expect_error(export_vcf(rename(mout, c("ok1", "e=f", "g,h")), vcffile),
+               "SNP names cannot contain")
+
+  newnames <- c("chr1:100_A/G", "chr1:200_C/T", "chr2:50_G/A")
+  mout <- rename(mout, newnames)
+  export_vcf(obj = mout, filename = vcffile)
+  mout2 <- suppressWarnings(reimport_vcf(file = vcffile))
+  expect_identical(mout2$snpdf$snp, newnames)
+})
+
+test_that("export_vcf bgzips the file when the name ends in .gz", {
+  skip_vcf()
+  fit <- fit_snpdat()
+  vcffile <- tempfile(fileext = ".vcf.gz")
+  on.exit(unlink(vcffile), add = TRUE)
+  export_vcf(obj = fit$mout, filename = vcffile)
+  expect_identical(readBin(vcffile, "raw", 2), as.raw(c(0x1f, 0x8b)))
+  mout2 <- suppressWarnings(reimport_vcf(file = vcffile))
+  expect_equal(sort_inddf(mout2$inddf), sort_inddf(fit$mout$inddf), tolerance = 10^-5)
+})

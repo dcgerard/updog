@@ -9,7 +9,10 @@ export_vcf(obj, filename)
 \arguments{
 \item{obj}{An object of class \code{\link{multidog}()}.}
 
-\item{filename}{A string, the path to save the VCF file.}
+\item{filename}{A string, the path to save the VCF file. If it ends in
+\code{.gz}, the file is compressed with bgzip (via
+\code{Rsamtools::bgzip()}), which any gzip reader can read and which
+htslib tools such as bcftools and tabix can index.}
 }
 \value{
 Invisibly returns \code{filename}. Called for its side effect of
@@ -22,12 +25,12 @@ can be read back into a \code{multidog} object with
 }
 \details{
 This function uses the Bioconductor packages VariantAnnotation,
-GenomicRanges, S4Vectors, IRanges, and Biostrings. You can install these
+GenomicRanges, S4Vectors, IRanges, Biostrings, and Rsamtools. You can install these
 using the BiocManager package via:
 
 \code{install.packages("BiocManager")}
 
-\code{BiocManager::install(c("VariantAnnotation", "GenomicRanges", "S4Vectors", "IRanges", "Biostrings"))}
+\code{BiocManager::install(c("VariantAnnotation", "GenomicRanges", "S4Vectors", "IRanges", "Biostrings", "Rsamtools"))}
 
 To read more about the VCF format, see the official documentation
 on the Samtools website: \url{https://samtools.github.io/hts-specs/}.

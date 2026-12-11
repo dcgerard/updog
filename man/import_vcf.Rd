@@ -46,7 +46,7 @@ missing (\code{.}), \code{VariantAnnotation::readVcf()} names the variant
 \code{\link{make.unique}()}, with a warning.
 
 This function uses the Bioconductor packages VariantAnnotation,
-GenomicRanges, S4Vectors, IRanges, and Biostrings. See
+GenomicRanges, S4Vectors, IRanges, Biostrings, and Rsamtools. See
 \code{\link{export_vcf}()} for how to install them.
 
 To read a VCF file written by \code{\link{export_vcf}()} back into a

@@ -36,6 +36,8 @@ these are nice fixes:
   of `NA`s and `0`'s could still pass through the filter. This has never been
   reported to me, so I think it's rare, but it's a nice fix.
 - Added `export_vcf()`, `import_vcf()`, and `reimport_vcf()`.
+  - These were written by Claude and checked by me. 
+  - It handles bgzipped files, various fields for input data.
 
 # updog 2.1.7
 

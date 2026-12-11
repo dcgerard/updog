@@ -10,7 +10,8 @@
 #'
 #' @noRd
 check_vcf_packages <- function(fname) {
-  pkgs <- c("VariantAnnotation", "GenomicRanges", "S4Vectors", "IRanges", "Biostrings")
+  pkgs <- c("VariantAnnotation", "GenomicRanges", "S4Vectors", "IRanges", "Biostrings",
+            "Rsamtools")
   missing_pkgs <- pkgs[!vapply(pkgs, requireNamespace, FUN.VALUE = logical(1), quietly = TRUE)]
   if (length(missing_pkgs) > 0) {
     stop(paste0(fname, ": the following Bioconductor packages are required but not installed: ",
@@ -70,12 +71,12 @@ vcf_field_value <- function(x, which = 1) {
 #' \code{\link{reimport_vcf}()}.
 #'
 #' This function uses the Bioconductor packages VariantAnnotation,
-#' GenomicRanges, S4Vectors, IRanges, and Biostrings. You can install these
+#' GenomicRanges, S4Vectors, IRanges, Biostrings, and Rsamtools. You can install these
 #' using the BiocManager package via:
 #'
 #' \code{install.packages("BiocManager")}
 #'
-#' \code{BiocManager::install(c("VariantAnnotation", "GenomicRanges", "S4Vectors", "IRanges", "Biostrings"))}
+#' \code{BiocManager::install(c("VariantAnnotation", "GenomicRanges", "S4Vectors", "IRanges", "Biostrings", "Rsamtools"))}
 #'
 #' To read more about the VCF format, see the official documentation
 #' on the Samtools website: \url{https://samtools.github.io/hts-specs/}.
@@ -118,7 +119,10 @@ vcf_field_value <- function(x, which = 1) {
 #' allele.
 #'
 #' @param obj An object of class \code{\link{multidog}()}.
-#' @param filename A string, the path to save the VCF file.
+#' @param filename A string, the path to save the VCF file. If it ends in
+#'     \code{.gz}, the file is compressed with bgzip (via
+#'     \code{Rsamtools::bgzip()}), which any gzip reader can read and which
+#'     htslib tools such as bcftools and tabix can index.
 #'
 #' @return Invisibly returns \code{filename}. Called for its side effect of
 #'     writing a VCF file.
@@ -170,6 +174,13 @@ export_vcf <- function(obj, filename) {
     stop("export_vcf: obj contains no SNPs.")
   }
   snpvec <- as.character(obj$snpdf$snp)
+  bad_snps <- snpvec[grepl("[[:space:];=,]", snpvec)]
+  if (length(bad_snps) > 0) {
+    stop(paste0("export_vcf: SNP names cannot contain whitespace, ';', '=', or ',' ",
+                "in a VCF file. Rename these SNPs: ",
+                paste(utils::head(bad_snps, 5), collapse = ", "),
+                if (length(bad_snps) > 5) ", ..."))
+  }
 
   ## Individual-level values. Rows are SNPs (in snpdf order), columns are
   ## individuals, and the third dimension (if any) is the variable.
@@ -283,7 +294,15 @@ export_vcf <- function(obj, filename) {
     collapsed = TRUE,
     verbose   = FALSE)
 
-  VariantAnnotation::writeVcf(obj = vcfobj, filename = filename)
+  if (grepl("\\.gz$", filename, ignore.case = TRUE)) {
+    ## writeVcf() writes plain text, so write to a temporary file and bgzip it
+    tmpfile <- tempfile(fileext = ".vcf")
+    on.exit(unlink(tmpfile), add = TRUE)
+    VariantAnnotation::writeVcf(obj = vcfobj, filename = tmpfile)
+    Rsamtools::bgzip(file = tmpfile, dest = filename, overwrite = TRUE)
+  } else {
+    VariantAnnotation::writeVcf(obj = vcfobj, filename = filename)
+  }
   invisible(filename)
 }
 
@@ -443,7 +462,7 @@ reimport_vcf <- function(file) {
 #' \code{\link{make.unique}()}, with a warning.
 #'
 #' This function uses the Bioconductor packages VariantAnnotation,
-#' GenomicRanges, S4Vectors, IRanges, and Biostrings. See
+#' GenomicRanges, S4Vectors, IRanges, Biostrings, and Rsamtools. See
 #' \code{\link{export_vcf}()} for how to install them.
 #'
 #' To read a VCF file written by \code{\link{export_vcf}()} back into a
