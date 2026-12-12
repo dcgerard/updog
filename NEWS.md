@@ -1,10 +1,12 @@
 # updog 2.1.8
 
+## Bug Fixes
+
 I am using Claude to find bugs. It hasn't found anything huge (whew!), but
 these are nice fixes:
 
-- In `multidog()`, there are extra checks to make sure the **orders** of 
-  the row names and column names for `sizemat` and `refmat` match, rather than 
+- In `multidog()`, there are extra checks to make sure the **orders** of
+  the row names and column names for `sizemat` and `refmat` match, rather than
   just the sets of names match. If the sets of names match but the
   orders do not, then it will reorder `sizemat`. A user would really have to
   mess up for this check to matter, but it's nice to add it.
@@ -14,7 +16,7 @@ these are nice fixes:
 - `dbetabinom()` now works properly when `rho = 0`. This does not affect
   `flexdog()` (or its wrapper) since it internally dealth with this case
   properly.
-- `assertthat::are_equal()` to `assertthat::assert_that(assertthat::are_equal())` 
+- `assertthat::are_equal()` to `assertthat::assert_that(assertthat::are_equal())`
   in 38 places.
 - `format_multidog()` now works when you provide it only 1 SNP.
 - `filter_snp()` now drops SNPs whose predicates return `NA`
@@ -28,18 +30,23 @@ these are nice fixes:
 - `oracle_mis()` works when you have 0 prior probability at an intermediate genotype.
   E.g., it failed if the prior was `c(0.5, 0, 0.5)` but will now succeed. It
   now matches the behavior of `oracle_mis_from_joint()` (which was always correct).
-- `flexdog()` now errors when the SNP has no reads. `multidog()` already 
+- `flexdog()` now errors when the SNP has no reads. `multidog()` already
   filtered those out.
 - `plot.flexdog()` now plots parent gentotypes for `f1pp` and `s1pp`.
 - Document truncation behavior for non-integer reads.
-- `multidog()` used to separately check for all `NA` or all size of `0`. So a mix 
+- `multidog()` used to separately check for all `NA` or all size of `0`. So a mix
   of `NA`s and `0`'s could still pass through the filter. This has never been
   reported to me, so I think it's rare, but it's a nice fix.
+
+
+## New Features
+
+I am using Claude to create some new features. But I am being very careful to not touch the main algorithm in `flexdog()`. These are mostly usability enhancements.
+
 - You can now suppress the `multidog()` with `print_dog = FALSE`.
-- Uses `{progressr}` to print optionally print the progress of `multidog()`.
+- Uses `{progressr}` to optionally print the progress of `multidog()`.
 - Added `export_vcf()`, `import_vcf()`, and `reimport_vcf()`.
-  - These were written by Claude and checked by me. 
-  - It handles bgzipped files, various fields for input data.
+  - It handles bgzipped files and various fields for input data.
 
 # updog 2.1.7
 
@@ -70,7 +77,7 @@ these are nice fixes:
 
 - Fixed a bug in my use of `assertthat::are_equal()` and `testthat::expect_equal()`. See 21 Jan 2022 [R-devel/NEWS](https://developer.r-project.org/blosxom.cgi/R-devel/NEWS) where it states:
 
-    >  `all.equal.numeric()` gains a sanity check on its `tolerance` argument - calling `all.equal(a, b, c)` for three numeric vectors is a surprisingly common error. 
+    >  `all.equal.numeric()` gains a sanity check on its `tolerance` argument - calling `all.equal(a, b, c)` for three numeric vectors is a surprisingly common error.
 
 # updog 2.1.1
 
@@ -93,7 +100,7 @@ This is a massive edit of the updog software. Major changes include:
 1. No more support of `model = "ash"`. It seemed that `model = "norm"`
    was always better and faster, so I just got rid of the `"ash"` option.
    This also extremely simplified the code.
-2. Removal of `mupdog()`. I think this was a good idea, but the 
+2. Removal of `mupdog()`. I think this was a good idea, but the
    computation was way too slow to be usable.
 3. Revision of `model = "f1pp"` and `model = "s1pp"`. These now include
    interpretable parameterizations that are meant to be identified
@@ -119,9 +126,9 @@ This is a massive edit of the updog software. Major changes include:
 - Adds `plot.multidog()` for plotting the output of `multidog()`.
 - Adds `format_multidog()` for formatting the output of `multidog()` to be
   a matrix.
-- Removes dependency on CVXR. This makes install and maintenance a little easier. 
+- Removes dependency on CVXR. This makes install and maintenance a little easier.
   The defaults for this specific problem were a little faster anyway.
-- No longer changes the color scale in `plot_geno()` based on what 
+- No longer changes the color scale in `plot_geno()` based on what
   genotypes are present.
 - In .cpp files, we now coerce objects to be unsigned before comparing. This
   gets rid of some warnings during install.
@@ -129,15 +136,15 @@ This is a massive edit of the updog software. Major changes include:
 # updog 1.1.3
 
 - Updates documentation to include the Bioinformatics publication,
-  Gerard and Ferrão (2020) 
+  Gerard and Ferrão (2020)
   \<[doi:10.1093/bioinformatics/btz852](https://doi.org/10.1093/bioinformatics/btz852)\>.
 - Adds the "internal" keyword to functions that most users don't need.
-- Removes the tidyverse from the Suggests field. I was only using this in 
+- Removes the tidyverse from the Suggests field. I was only using this in
   the vignettes, so I changed it to base R (except for ggplot2).
 
 # updog 1.1.1
 
-- Updates documentation to include Gerard and Ferrão (2020) 
+- Updates documentation to include Gerard and Ferrão (2020)
   \<[doi:10.1101/751784](https://doi.org/10.1101/751784)\>
   as a reference.
 - Minor fixes to documentation.
