@@ -26,6 +26,177 @@ check_vcf_packages <- function(fname) {
   invisible(TRUE)
 }
 
+#' Read and repair the header of a VCF file
+#'
+#' htslib (and so \code{VariantAnnotation::readVcf()}) needs the
+#' \code{##fileformat} line to be first, and only reads the FORMAT fields
+#' declared in the header. This reads the header and fixes two common
+#' deviations: a \code{##fileformat} line that is in the header but not
+#' first, and FORMAT fields that are used but not declared (both as written
+#' by, e.g., PolyOrigin). Undeclared fields are found from the first 1000 or
+#' so variants.
+#'
+#' @param file The path to a VCF file: plain text, gzip, or bgzip.
+#' @param fname The name of the calling function, used in messages.
+#'
+#' @return A list with \code{con}, an open connection positioned after the
+#'     lines already read (the caller must close it); \code{header}, the
+#'     repaired header lines (ending with the \code{#CHROM} line, if any);
+#'     \code{buffer}, the variant lines already read; and \code{changed},
+#'     whether the header was repaired.
+#'
+#' @author David Gerard
+#'
+#' @noRd
+read_vcf_header <- function(file, fname) {
+  if (!file.exists(file)) {
+    stop(fname, ": the file ", file, " does not exist.", call. = FALSE)
+  }
+  ## gzfile() reads plain text and gzip (including bgzip) files
+  con <- gzfile(file, open = "r")
+
+  ## meta-information lines, then the lines after them
+  meta <- character()
+  rest <- character()
+  repeat {
+    chunk <- readLines(con, n = 1000, warn = FALSE)
+    if (length(chunk) == 0) break
+    is_meta <- startsWith(chunk, "##")
+    if (all(is_meta)) {
+      meta <- c(meta, chunk)
+    } else {
+      first_other <- which(!is_meta)[[1]]
+      meta <- c(meta, chunk[seq_len(first_other - 1)])
+      rest <- chunk[first_other:length(chunk)]
+      break
+    }
+  }
+  if (length(rest) < 1000) {
+    ## make sure some variants are available to look for undeclared fields
+    rest <- c(rest, readLines(con, n = 1000, warn = FALSE))
+  }
+
+  ffline <- which(startsWith(meta, "##fileformat="))
+  if (length(ffline) == 0) {
+    close(con)
+    if (length(meta) == 0 && !any(startsWith(rest, "#CHROM"))) {
+      stop(fname, ": ", file, " has no VCF header (no ##fileformat or #CHROM ",
+           "line), so it has no sample names or field definitions. It may be ",
+           "the body of a VCF file without its header.", call. = FALSE)
+    }
+    stop(fname, ": ", file, " is not a VCF file: it has no ##fileformat line.",
+         call. = FALSE)
+  }
+  changed <- FALSE
+  if (ffline[[1]] != 1) {
+    message(fname, ": the ##fileformat line is not the first line of ", file,
+            ", as the VCF specification requires. Reading a corrected copy.")
+    meta <- c(meta[ffline[[1]]], meta[-ffline[[1]]])
+    changed <- TRUE
+  }
+
+  ## FORMAT fields used in the variants but not declared in the header
+  datalines <- rest[!startsWith(rest, "#")]
+  used <- unique(unlist(strsplit(vapply(strsplit(datalines, "\t", fixed = TRUE),
+                                        function(x) if (length(x) >= 9) x[[9]] else "",
+                                        FUN.VALUE = character(1)),
+                                 ":", fixed = TRUE)))
+  used <- setdiff(used, c("", "."))
+  declared <- sub("^##FORMAT=<ID=([^,>]+).*$", "\\1",
+                  meta[startsWith(meta, "##FORMAT=<ID=")])
+  undeclared <- setdiff(used, declared)
+  if (length(undeclared) > 0) {
+    message(fname, ": the FORMAT field(s) ", paste(undeclared, collapse = ", "),
+            " are not declared in the header of ", file,
+            ". Reading a copy that declares them with their standard definitions.")
+    meta <- append(meta, format_declarations(undeclared), after = 1)
+    changed <- TRUE
+  }
+
+  is_chrom <- startsWith(rest, "#CHROM")
+  list(con     = con,
+       header  = c(meta, rest[is_chrom]),
+       buffer  = rest[!startsWith(rest, "#") & nzchar(rest)],
+       changed = changed)
+}
+
+#' Make a VCF file readable by htslib
+#'
+#' Writes a corrected copy of \code{file} to a temporary file if
+#' \code{\link{read_vcf_header}()} had to repair its header, or if it is
+#' compressed with ordinary gzip rather than bgzip (which htslib cannot read).
+#'
+#' @inheritParams read_vcf_header
+#'
+#' @return The path to a file htslib can read: \code{file} itself, or a
+#'     temporary file. If a temporary file, it has the attribute
+#'     \code{"tempfile"} set to \code{TRUE} so the caller can delete it.
+#'
+#' @author David Gerard
+#'
+#' @noRd
+readable_vcf_file <- function(file, fname) {
+  h <- read_vcf_header(file, fname)
+  on.exit(close(h$con), add = TRUE)
+
+  con <- file(file, open = "rb", raw = TRUE)
+  magic <- readBin(con, what = "raw", n = 18)
+  close(con)
+  is_gzip <- length(magic) >= 3 &&
+    magic[[1]] == as.raw(0x1f) && magic[[2]] == as.raw(0x8b)
+  ## bgzip blocks are gzip members with an extra field (FLG.FEXTRA) whose
+  ## subfield identifiers are "B" and "C"
+  is_bgzf <- is_gzip && length(magic) >= 14 &&
+    as.logical(bitwAnd(as.integer(magic[[4]]), 4L)) &&
+    magic[[13]] == charToRaw("B") && magic[[14]] == charToRaw("C")
+  if (!h$changed && (!is_gzip || is_bgzf)) {
+    return(file)
+  }
+
+  tmpfile <- tempfile(fileext = ".vcf")
+  outcon <- file(tmpfile, open = "w")
+  on.exit(close(outcon), add = TRUE)
+  writeLines(c(h$header, h$buffer), outcon)
+  repeat {
+    chunk <- readLines(h$con, n = 100000, warn = FALSE)
+    if (length(chunk) == 0) break
+    writeLines(chunk, outcon)
+  }
+  attr(tmpfile, "tempfile") <- TRUE
+  tmpfile
+}
+
+#' Header lines declaring FORMAT fields
+#'
+#' Standard definitions for FORMAT fields that a VCF file uses but does not
+#' declare. Fields that are not known are declared as strings with any number
+#' of values.
+#'
+#' @param ids The FORMAT field IDs.
+#'
+#' @return A character vector of \code{##FORMAT} header lines.
+#'
+#' @author David Gerard
+#'
+#' @noRd
+format_declarations <- function(ids) {
+  known <- list(
+    GT   = c("1", "String",  "Genotype"),
+    AD   = c("R", "Integer", "Allelic depths for the REF and ALT alleles"),
+    DP   = c("1", "Integer", "Read depth"),
+    RO   = c("1", "Integer", "REF allele observation count"),
+    AO   = c("A", "Integer", "ALT allele observation count"),
+    RD   = c("1", "Integer", "Depth of REF-supporting bases"),
+    BSDP = c("4", "Integer", "Read counts of A, C, G, and T"),
+    GQ   = c("1", "Float",   "Genotype quality"),
+    DS   = c("A", "Float",   "ALT allele dosage"))
+  vapply(ids, function(id) {
+    def <- if (id %in% names(known)) known[[id]] else c(".", "String", "Undeclared field")
+    paste0("##FORMAT=<ID=", id, ",Number=", def[[1]], ",Type=", def[[2]],
+           ",Description=\"", def[[3]], " (declared by updog)\">")
+  }, FUN.VALUE = character(1), USE.NAMES = FALSE)
+}
+
 #' Pull one allele's values out of a genotype field from a VCF object
 #'
 #' \code{\link[VariantAnnotation]{readVcf}()} returns a genotype field as a
@@ -42,9 +213,14 @@ check_vcf_packages <- function(fname) {
 #' @noRd
 vcf_field_value <- function(x, which = 1) {
   if (is.list(x)) {
-    out <- vapply(x, function(e) {
-      if (length(e) >= which) as.numeric(e[[which]]) else NA_real_
-    }, FUN.VALUE = numeric(1))
+    ## vectorized version of x[[i]][[which]] for each cell i (NA when
+    ## x[[i]] has fewer than which values)
+    lens  <- lengths(x)
+    flat  <- suppressWarnings(as.numeric(unlist(x, use.names = FALSE)))
+    start <- cumsum(lens) - lens
+    out   <- rep(NA_real_, length(x))
+    ok    <- lens >= which
+    out[ok] <- flat[start[ok] + which]
     out <- matrix(out, nrow = nrow(x), ncol = ncol(x))
   } else if (length(dim(x)) == 3) {
     if (dim(x)[[3]] < which) {
@@ -52,6 +228,12 @@ vcf_field_value <- function(x, which = 1) {
     } else {
       out <- x[, , which, drop = FALSE]
       dim(out) <- dim(x)[1:2]
+      ## readVcf() reads a missing value (".") in a fixed-Number field as
+      ## NA followed by zeros, so treat those cells as missing
+      cells <- matrix(x, nrow = dim(x)[[1]] * dim(x)[[2]], ncol = dim(x)[[3]])
+      rest <- cells[, -1, drop = FALSE]
+      dot <- is.na(cells[, 1]) & rowSums(is.na(rest) | rest != 0) == 0
+      out[dot] <- NA
     }
   } else {
     if (which == 1) {
@@ -347,7 +529,11 @@ reimport_vcf <- function(file) {
   check_vcf_packages("reimport_vcf")
   assertthat::assert_that(is.character(file), length(file) == 1)
 
-  vcf <- suppressWarnings(VariantAnnotation::readVcf(file = file))
+  infile <- readable_vcf_file(file, fname = "reimport_vcf")
+  if (isTRUE(attr(infile, "tempfile"))) {
+    on.exit(unlink(infile), add = TRUE)
+  }
+  vcf <- suppressWarnings(VariantAnnotation::readVcf(file = as.vector(infile)))
   hdr <- VariantAnnotation::header(vcf)
   srcval <- tryCatch(S4Vectors::metadata(hdr)$header$source$Value,
                      error = function(e) NULL)
@@ -456,27 +642,53 @@ reimport_vcf <- function(file) {
 #' value is the REF read count and the second value is the ALT read count.
 #' If \code{ad_field} is left at its default and the file has no
 #' \code{AD} field but has \code{RO} and \code{AO} fields (as produced by,
-#' e.g., freebayes), those are used instead. Other fields can be used
-#' through \code{ref_field} and \code{alt_field}.
+#' e.g., freebayes), those are used instead, and likewise the \code{RA} and
+#' \code{AA} fields of early versions of freebayes. If \code{ad_field} is left at
+#' its default and the \code{AD} field holds only one value per sample
+#' (declared with \code{Number=1}) and the file has an \code{RD} field, then
+#' \code{RD} is used for the REF counts and \code{AD} for the ALT counts, as
+#' written by VarScan. If \code{ad_field} is left at its default and the file
+#' has no \code{AD}, \code{RO}, or \code{AO} fields but has a \code{BSDP}
+#' field (the read counts of A, C, G, and T, as written by NGSEP), the REF and
+#' ALT counts are the \code{BSDP} counts of the REF and ALT bases. Other
+#' fields can be used through \code{ref_field} and \code{alt_field}.
 #'
 #' The total read count is the REF count plus the ALT count (not the
 #' \code{DP} field, which can include reads supporting neither allele).
 #' updog only models biallelic SNPs, so sites with more than one ALT allele
-#' are removed with a warning. Missing counts are returned as \code{NA}.
+#' are removed with a warning, as are monomorphic sites (\code{ALT} is
+#' \code{.} and the samples have only REF counts). Sites with \code{ALT}
+#' \code{.} that do have REF and ALT counts (e.g., from PolyOrigin, which
+#' does not record the bases) are kept. Missing counts are returned as \code{NA}.
 #'
 #' The row names are the variant IDs from the VCF. When the ID column is
 #' missing (\code{.}), \code{VariantAnnotation::readVcf()} names the variant
-#' \code{CHROM:POS_REF/ALT}. Duplicated names are made unique with
-#' \code{\link{make.unique}()}, with a warning.
+#' \code{CHROM:POS_REF/ALT}.
+#' Duplicated names are made unique with \code{\link{make.unique}()}, with
+#' a warning.
 #'
 #' This function uses the Bioconductor packages VariantAnnotation,
 #' GenomicRanges, S4Vectors, IRanges, Biostrings, and Rsamtools. See
 #' \code{\link{export_vcf}()} for how to install them.
 #'
+#' @section Memory use:
+#' \code{import_vcf()} reads the whole file into memory with
+#' \code{VariantAnnotation::readVcf()}, which stores the read counts of each
+#' genotype (each SNP and sample) as a separate R object. So memory use grows
+#' with the number of genotypes (SNPs times samples), not just the size of
+#' the file. As a rough guide, a file with about 54 million genotypes
+#' (60,000 SNPs and 900 samples) needed about 13 GB of RAM. For larger files, split the file first (e.g., by chromosome
+#' with \code{bcftools view -r}, or into groups of samples with
+#' \code{bcftools view -S}), or remove SNPs you do not need (e.g., with
+#' \code{bcftools view -m2 -M2 -v snps} to keep only biallelic SNPs), then
+#' import each piece and combine the results with \code{\link{rbind}()} or
+#' \code{\link{cbind}()}.
+#'
 #' To read a VCF file written by \code{\link{export_vcf}()} back into a
 #' \code{multidog} object, use \code{\link{reimport_vcf}()}.
 #'
-#' @param file The path to a VCF file. It may be compressed with bgzip.
+#' @param file The path to a VCF file. It may be compressed with bgzip or
+#'     gzip.
 #' @param ad_field The name of the genotype field with the allelic depths
 #'     (REF count first, then ALT count). Ignored if \code{ref_field} and
 #'     \code{alt_field} are provided.
@@ -489,27 +701,29 @@ reimport_vcf <- function(file) {
 #'     requires.
 #'
 #' @seealso \code{\link{multidog}()}, \code{\link{reimport_vcf}()},
-#'     \code{\link{export_vcf}()}
+#'     \code{\link{export_vcf}()}, \code{\link{sweetpotato_example}}
+#'
+#' @section Example data:
+#' The package includes an example VCF file of 50 SNPs from an S1 population
+#' of sweet potato, written by VarScan. See \code{\link{sweetpotato_example}}.
 #'
 #' @examples
 #' \donttest{
 #' if (requireNamespace("VariantAnnotation", quietly = TRUE) &&
 #'     requireNamespace("Biostrings", quietly = TRUE)) {
-#'   vcffile <- tempfile(fileext = ".vcf")
-#'   writeLines(c(
-#'     "##fileformat=VCFv4.3",
-#'     "##contig=<ID=chr1>",
-#'     "##FORMAT=<ID=AD,Number=R,Type=Integer,Description=\"Allelic depths\">",
-#'     paste("#CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER", "INFO",
-#'           "FORMAT", "ind1", "ind2", "ind3", sep = "\t"),
-#'     paste("chr1", "100", "snp1", "A", "G", ".", ".", ".", "AD",
-#'           "10,5", "0,12", "7,7", sep = "\t"),
-#'     paste("chr1", "200", "snp2", "C", "T", ".", ".", ".", "AD",
-#'           "3,9", ".", "20,1", sep = "\t")
-#'   ), vcffile)
+#'   vcffile <- system.file("extdata", "sweetpotato_example.vcf.gz", package = "updog")
 #'   counts <- import_vcf(vcffile)
-#'   counts$refmat
-#'   counts$sizemat
+#'   print(counts$refmat[1:3, 1:4])
+#'   print(counts$sizemat[1:3, 1:4])
+#'
+#'   ## genotype the first three SNPs. Xushu18 is the parent of the S1 population.
+#'   mout <- multidog(refmat = counts$refmat[1:3, ],
+#'                    sizemat = counts$sizemat[1:3, ],
+#'                    ploidy = 6,
+#'                    model = "s1",
+#'                    p1_id = "Xushu18",
+#'                    nc = 1)
+#'   mout$snpdf
 #' }
 #' }
 #'
@@ -523,11 +737,38 @@ import_vcf <- function(file, ad_field = "AD", ref_field = NULL, alt_field = NULL
     stop("import_vcf: provide both ref_field and alt_field, or neither.")
   }
 
-  hdr <- VariantAnnotation::scanVcfHeader(file)
-  available <- rownames(VariantAnnotation::geno(hdr))
+  ## a copy with a repaired header, or decompressed from gzip, if needed
+  infile <- readable_vcf_file(file, fname = "import_vcf")
+  if (isTRUE(attr(infile, "tempfile"))) {
+    on.exit(unlink(infile), add = TRUE)
+  }
+  infile <- as.vector(infile)
+
+  hdr <- suppressWarnings(VariantAnnotation::scanVcfHeader(infile))
+  genohdr <- VariantAnnotation::geno(hdr)
+  available <- rownames(genohdr)
+  numbers <- stats::setNames(as.character(genohdr$Number), available)
+  use_bsdp <- FALSE
+  ## a field declared with Number=1 holds one value per sample, so it cannot
+  ## hold both the REF and ALT counts
+  single_value <- function(field) {
+    field %in% available && identical(unname(numbers[field]), "1")
+  }
 
   if (!is.null(ref_field)) {
     fields <- c(ref_field, alt_field)
+  } else if (missing(ad_field) && single_value(ad_field) && "RD" %in% available) {
+    message("import_vcf: the ", ad_field, " field has one value per sample, ",
+            "so using the RD field for the REF counts and the ", ad_field,
+            " field for the ALT counts (as written by, e.g., VarScan).")
+    ref_field <- "RD"
+    alt_field <- ad_field
+    fields <- c(ref_field, alt_field)
+  } else if (single_value(ad_field)) {
+    stop(paste0("import_vcf: the ", ad_field, " field is declared with Number=1, ",
+                "so it holds one value per sample, not both the REF and ALT read counts.\n",
+                "Use ref_field and alt_field to choose the fields with the REF and ALT counts.\n",
+                "Available genotype fields: ", paste(available, collapse = ", ")))
   } else if (ad_field %in% available) {
     fields <- ad_field
   } else if (missing(ad_field) && all(c("RO", "AO") %in% available)) {
@@ -535,6 +776,17 @@ import_vcf <- function(file, ad_field = "AD", ref_field = NULL, alt_field = NULL
     ref_field <- "RO"
     alt_field <- "AO"
     fields <- c(ref_field, alt_field)
+  } else if (missing(ad_field) && all(c("RA", "AA") %in% available)) {
+    message("import_vcf: no ", ad_field, " field found. Using the RA and AA fields ",
+            "(as written by early versions of freebayes).")
+    ref_field <- "RA"
+    alt_field <- "AA"
+    fields <- c(ref_field, alt_field)
+  } else if (missing(ad_field) && "BSDP" %in% available) {
+    message("import_vcf: no ", ad_field, " field found. Using the BSDP field ",
+            "(read counts of A, C, G, and T, as written by NGSEP) at the REF and ALT bases.")
+    use_bsdp <- TRUE
+    fields <- "BSDP"
   } else {
     fields <- ad_field
   }
@@ -548,16 +800,40 @@ import_vcf <- function(file, ad_field = "AD", ref_field = NULL, alt_field = NULL
   }
 
   param <- VariantAnnotation::ScanVcfParam(fixed = "ALT", info = NA, geno = fields)
-  vcf <- suppressWarnings(VariantAnnotation::readVcf(file = file, param = param))
+  vcf <- suppressWarnings(VariantAnnotation::readVcf(file = infile, param = param))
   if (nrow(vcf) == 0) {
     stop("import_vcf: the VCF file contains no variants.")
   }
   if (ncol(vcf) == 0) {
     stop("import_vcf: the VCF file contains no samples.")
   }
-
+  samples <- colnames(vcf)
   g <- VariantAnnotation::geno(vcf)
-  if (!is.null(ref_field)) {
+
+  altlist <- methods::as(VariantAnnotation::alt(vcf), "CharacterList")
+  nalt <- S4Vectors::elementNROWS(altlist)
+  ## first ALT allele of each site (NA when there is none)
+  flat  <- unlist(altlist, use.names = FALSE)
+  first <- cumsum(nalt) - nalt + 1
+  first_alt <- rep(NA_character_, length(nalt))
+  first_alt[nalt >= 1] <- flat[first[nalt >= 1]]
+
+  nosnv <- 0
+  if (use_bsdp) {
+    ## BSDP holds the read counts of A, C, G, and T, in that order. Only
+    ## single-base REF and ALT alleles have counts.
+    bases  <- c("A", "C", "G", "T")
+    refidx <- match(toupper(as.character(VariantAnnotation::ref(vcf))), bases)
+    altidx <- match(toupper(first_alt), bases)
+    refmat <- matrix(NA_real_, nrow = nrow(vcf), ncol = ncol(vcf))
+    altmat <- matrix(NA_real_, nrow = nrow(vcf), ncol = ncol(vcf))
+    for (k in seq_along(bases)) {
+      basemat <- vcf_field_value(g$BSDP, which = k)
+      refmat[refidx %in% k, ] <- basemat[refidx %in% k, ]
+      altmat[altidx %in% k, ] <- basemat[altidx %in% k, ]
+    }
+    nosnv <- sum(is.na(refidx) | is.na(altidx))
+  } else if (!is.null(ref_field)) {
     refmat <- vcf_field_value(g[[ref_field]], which = 1)
     altmat <- vcf_field_value(g[[alt_field]], which = 1)
   } else {
@@ -565,23 +841,48 @@ import_vcf <- function(file, ad_field = "AD", ref_field = NULL, alt_field = NULL
     altmat <- vcf_field_value(g[[ad_field]], which = 2)
   }
   sizemat <- refmat + altmat
+  rm(altmat, g)
 
   snpnames <- rownames(vcf)
   if (is.null(snpnames)) {
     snpnames <- paste0("snp", seq_len(nrow(vcf)))
   }
-  dimnames(refmat)  <- list(snpnames, colnames(vcf))
-  dimnames(sizemat) <- list(snpnames, colnames(vcf))
-
-  ## keep only biallelic sites
-  nalt <- S4Vectors::elementNROWS(VariantAnnotation::alt(vcf))
   multi <- nalt > 1
+  ## monomorphic sites have no ALT allele: ALT is "." (read as "")
+  noalt <- nalt == 0 | (nalt == 1 & first_alt %in% c("", "."))
+  rm(vcf)
+
+  if (nosnv > 0) {
+    warning(paste0("import_vcf: ", nosnv, " site(s) do not have single-base ",
+                   "REF and ALT alleles, so they have no BSDP read counts (NA)."))
+  }
+  if (all(is.na(sizemat))) {
+    warning(paste0("import_vcf: all read counts are missing. Check that the ",
+                   "samples have values in the field(s) ",
+                   paste(fields, collapse = ", "), "."))
+  }
+  dimnames(refmat)  <- list(snpnames, samples)
+  dimnames(sizemat) <- list(snpnames, samples)
+
+  ## keep only biallelic sites. Sites with ALT "." are dropped only when they
+  ## have no read counts: monomorphic sites, whose AD has only the REF count.
+  ## Some programs (e.g., PolyOrigin) write ALT "." for real SNPs whose bases
+  ## are unknown.
+  noalt <- noalt & rowSums(!is.na(sizemat)) == 0
   if (any(multi)) {
     warning(paste0("import_vcf: removing ", sum(multi),
                    " site(s) with more than one ALT allele. ",
                    "updog only models biallelic SNPs."))
-    refmat  <- refmat[!multi, , drop = FALSE]
-    sizemat <- sizemat[!multi, , drop = FALSE]
+  }
+  if (any(noalt)) {
+    warning(paste0("import_vcf: removing ", sum(noalt),
+                   " site(s) with no ALT allele (ALT is '.') and no read counts. ",
+                   "updog only models biallelic SNPs."))
+  }
+  drop <- multi | noalt
+  if (any(drop)) {
+    refmat  <- refmat[!drop, , drop = FALSE]
+    sizemat <- sizemat[!drop, , drop = FALSE]
   }
   if (nrow(refmat) == 0) {
     stop("import_vcf: no biallelic sites in the VCF file.")

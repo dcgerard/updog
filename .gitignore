@@ -14,3 +14,5 @@ doc
 Meta
 codecov.yml
 *.gcno
+data-raw/*
+!data-raw/*.R

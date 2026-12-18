@@ -32,4 +32,8 @@ the three SNPs used as examples in Gerard et. al. (2018).
   \item{Gerard, D., Ferrão, L. F. V., Garcia, A. A. F., & Stephens, M. (2018). Genotyping Polyploids from Messy Sequencing Data. \emph{Genetics}, 210(3), 789-807. \doi{10.1534/genetics.118.301468}.}
 }
 }
+\seealso{
+\code{\link{sweetpotato_example}} for an example VCF file of 50
+    SNPs from the same study.
+}
 \keyword{datasets}

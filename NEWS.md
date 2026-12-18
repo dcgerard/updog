@@ -47,6 +47,27 @@ I am using Claude to create some new features. But I am being very careful to no
 - Uses `{progressr}` to optionally print the progress of `multidog()`.
 - Added `export_vcf()`, `import_vcf()`, and `reimport_vcf()`.
   - It handles bgzipped files and various fields for input data.
+  - `import_vcf()` also reads plain gzipped files, files whose
+    `##fileformat` line is not first, and files that use FORMAT fields
+    without declaring them in the header (the last two as written by
+    PolyOrigin).
+  - `import_vcf()` reads VarScan files, whose `AD` field holds only the ALT
+    read counts, by using the `RD` field for the REF read counts.
+  - `import_vcf()` reads early freebayes files, which store the read counts in
+    the `RA` and `AA` fields.
+  - `import_vcf()` reads NGSEP files, which have no `AD` field, by using the
+    `BSDP` field (the read counts of A, C, G, and T) at the REF and ALT bases.
+  - `import_vcf()` removes monomorphic sites (`ALT` is `.` and there are only
+    REF counts), with a warning, as it does sites with more than one ALT
+    allele.
+  - `import_vcf()` is about twice as fast on files whose `AD` field is
+    declared with `Number=.` (e.g., from TASSEL or GATK). Its memory use
+    grows with the number of genotypes; see the "Memory use" section of
+    `?import_vcf` for how to import very large files.
+  - Added an example VCF file, `sweetpotato_example.vcf.gz`, with 50 SNPs from
+    the autohexaploid sweet potato data of Shirasawa et al. (2017)
+    <doi:10.1038/srep44207>. Find it with
+    `system.file("extdata", "sweetpotato_example.vcf.gz", package = "updog")`.
 
 # updog 2.1.7
 

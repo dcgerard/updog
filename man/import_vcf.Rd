@@ -7,7 +7,8 @@
 import_vcf(file, ad_field = "AD", ref_field = NULL, alt_field = NULL)
 }
 \arguments{
-\item{file}{The path to a VCF file. It may be compressed with bgzip.}
+\item{file}{The path to a VCF file. It may be compressed with bgzip or
+gzip.}
 
 \item{ad_field}{The name of the genotype field with the allelic depths
 (REF count first, then ALT count). Ignored if \code{ref_field} and
@@ -32,52 +33,83 @@ By default, the counts come from the \code{AD} genotype field: the first
 value is the REF read count and the second value is the ALT read count.
 If \code{ad_field} is left at its default and the file has no
 \code{AD} field but has \code{RO} and \code{AO} fields (as produced by,
-e.g., freebayes), those are used instead. Other fields can be used
-through \code{ref_field} and \code{alt_field}.
+e.g., freebayes), those are used instead, and likewise the \code{RA} and
+\code{AA} fields of early versions of freebayes. If \code{ad_field} is left at
+its default and the \code{AD} field holds only one value per sample
+(declared with \code{Number=1}) and the file has an \code{RD} field, then
+\code{RD} is used for the REF counts and \code{AD} for the ALT counts, as
+written by VarScan. If \code{ad_field} is left at its default and the file
+has no \code{AD}, \code{RO}, or \code{AO} fields but has a \code{BSDP}
+field (the read counts of A, C, G, and T, as written by NGSEP), the REF and
+ALT counts are the \code{BSDP} counts of the REF and ALT bases. Other
+fields can be used through \code{ref_field} and \code{alt_field}.
 
 The total read count is the REF count plus the ALT count (not the
 \code{DP} field, which can include reads supporting neither allele).
 updog only models biallelic SNPs, so sites with more than one ALT allele
-are removed with a warning. Missing counts are returned as \code{NA}.
+are removed with a warning, as are monomorphic sites (\code{ALT} is
+\code{.} and the samples have only REF counts). Sites with \code{ALT}
+\code{.} that do have REF and ALT counts (e.g., from PolyOrigin, which
+does not record the bases) are kept. Missing counts are returned as \code{NA}.
 
 The row names are the variant IDs from the VCF. When the ID column is
 missing (\code{.}), \code{VariantAnnotation::readVcf()} names the variant
-\code{CHROM:POS_REF/ALT}. Duplicated names are made unique with
-\code{\link{make.unique}()}, with a warning.
+\code{CHROM:POS_REF/ALT}.
+Duplicated names are made unique with \code{\link{make.unique}()}, with
+a warning.
 
 This function uses the Bioconductor packages VariantAnnotation,
 GenomicRanges, S4Vectors, IRanges, Biostrings, and Rsamtools. See
 \code{\link{export_vcf}()} for how to install them.
+}
+\section{Memory use}{
+
+\code{import_vcf()} reads the whole file into memory with
+\code{VariantAnnotation::readVcf()}, which stores the read counts of each
+genotype (each SNP and sample) as a separate R object. So memory use grows
+with the number of genotypes (SNPs times samples), not just the size of
+the file. As a rough guide, a file with about 54 million genotypes
+(60,000 SNPs and 900 samples) needed about 13 GB of RAM. For larger files, split the file first (e.g., by chromosome
+with \code{bcftools view -r}, or into groups of samples with
+\code{bcftools view -S}), or remove SNPs you do not need (e.g., with
+\code{bcftools view -m2 -M2 -v snps} to keep only biallelic SNPs), then
+import each piece and combine the results with \code{\link{rbind}()} or
+\code{\link{cbind}()}.
 
 To read a VCF file written by \code{\link{export_vcf}()} back into a
 \code{multidog} object, use \code{\link{reimport_vcf}()}.
 }
+
+\section{Example data}{
+
+The package includes an example VCF file of 50 SNPs from an S1 population
+of sweet potato, written by VarScan. See \code{\link{sweetpotato_example}}.
+}
+
 \examples{
 \donttest{
 if (requireNamespace("VariantAnnotation", quietly = TRUE) &&
     requireNamespace("Biostrings", quietly = TRUE)) {
-  vcffile <- tempfile(fileext = ".vcf")
-  writeLines(c(
-    "##fileformat=VCFv4.3",
-    "##contig=<ID=chr1>",
-    "##FORMAT=<ID=AD,Number=R,Type=Integer,Description=\"Allelic depths\">",
-    paste("#CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER", "INFO",
-          "FORMAT", "ind1", "ind2", "ind3", sep = "\t"),
-    paste("chr1", "100", "snp1", "A", "G", ".", ".", ".", "AD",
-          "10,5", "0,12", "7,7", sep = "\t"),
-    paste("chr1", "200", "snp2", "C", "T", ".", ".", ".", "AD",
-          "3,9", ".", "20,1", sep = "\t")
-  ), vcffile)
+  vcffile <- system.file("extdata", "sweetpotato_example.vcf.gz", package = "updog")
   counts <- import_vcf(vcffile)
-  counts$refmat
-  counts$sizemat
+  print(counts$refmat[1:3, 1:4])
+  print(counts$sizemat[1:3, 1:4])
+
+  ## genotype the first three SNPs. Xushu18 is the parent of the S1 population.
+  mout <- multidog(refmat = counts$refmat[1:3, ],
+                   sizemat = counts$sizemat[1:3, ],
+                   ploidy = 6,
+                   model = "s1",
+                   p1_id = "Xushu18",
+                   nc = 1)
+  mout$snpdf
 }
 }
 
 }
 \seealso{
 \code{\link{multidog}()}, \code{\link{reimport_vcf}()},
-    \code{\link{export_vcf}()}
+    \code{\link{export_vcf}()}, \code{\link{sweetpotato_example}}
 }
 \author{
 David Gerard
